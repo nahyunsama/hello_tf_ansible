@@ -1,0 +1,21 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+crash.*.log
+generated/
+out/
+
+# Ansible
+*.retry
+.vault_pass
+kubeconfig
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
