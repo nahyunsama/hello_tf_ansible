@@ -70,7 +70,7 @@
 ## ⚙️ 0단계: 공통 준비 (모든 환경)
 
 ### 도구 설치 (Fedora 기준)
-- [ ] Terraform 설치
+- [x] Terraform 설치
   ```bash
   sudo dnf install -y dnf-plugins-core
   sudo dnf config-manager addrepo --from-repofile=https://rpm.releases.hashicorp.com/fedora/hashicorp.repo
@@ -78,16 +78,16 @@
   terraform version          # 1.10 이상이면 OK
   ```
   > 💡 OpenTofu(`tofu`)를 써도 이 실습은 거의 그대로 된다. 명령어의 `terraform`만 `tofu`로 바꾸면 된다.
-- [ ] Ansible 설치
+- [x] Ansible 설치
   ```bash
   sudo dnf install -y ansible    # 또는: pipx install --include-deps ansible
   ansible --version              # ansible-core 2.17 이상 권장
   ```
-- [ ] 보조 도구: `sudo dnf install -y jq make git`
-- [ ] (선택) 린터: `pipx install ansible-lint`, VS Code 확장 `HashiCorp Terraform`, `Red Hat Ansible`
+- [x] 보조 도구: `sudo dnf install -y jq make git`
+- [x] (선택) 린터: `pipx install ansible-lint`, VS Code 확장 `HashiCorp Terraform`, `Red Hat Ansible`
 
 ### SSH 키
-- [ ] 실습 전용 SSH 키 만들기 (기존 키와 섞이지 않게)
+- [x] 실습 전용 SSH 키 만들기 (기존 키와 섞이지 않게)
   ```bash
   ssh-keygen -t ed25519 -f ~/.ssh/tfa_lab -C "tfa-lab" -N ""
   ls ~/.ssh/tfa_lab*         # tfa_lab(개인 키), tfa_lab.pub(공개 키)
@@ -131,27 +131,27 @@
 노트북 안에 VM을 띄운다. 돈이 안 들고 빠르지만, **노트북 RAM이 곧 한계**다.
 
 ### 준비
-- [ ] CPU 가상화 지원 확인: `grep -Ec '(vmx|svm)' /proc/cpuinfo` (0보다 크면 OK, 0이면 BIOS에서 VT-x/AMD-V 켜기)
-- [ ] KVM/libvirt 설치
+- [x] CPU 가상화 지원 확인: `grep -Ec '(vmx|svm)' /proc/cpuinfo` (0보다 크면 OK, 0이면 BIOS에서 VT-x/AMD-V 켜기)
+- [x] KVM/libvirt 설치
   ```bash
   sudo dnf install -y @virtualization genisoimage   # genisoimage: cloud-init ISO 생성용(mkisofs)
   sudo usermod -aG libvirt $USER                     # 적용하려면 로그아웃 후 재로그인
   ```
-- [ ] libvirt 동작 확인 (보통 소켓 활성화로 자동 시작된다. 안 되면 `sudo systemctl enable --now libvirtd`)
+- [x] libvirt 동작 확인 (보통 소켓 활성화로 자동 시작된다. 안 되면 `sudo systemctl enable --now libvirtd`)
   ```bash
   virsh -c qemu:///system list --all
   virsh -c qemu:///system net-list --all     # default 네트워크가 active
   virsh -c qemu:///system pool-list --all    # default 스토리지 풀이 active
   ```
-- [ ] `default` 스토리지 풀이 없으면 만들기
+- [x] `default` 스토리지 풀이 없으면 만들기
   ```bash
   virsh -c qemu:///system pool-define-as default dir --target /var/lib/libvirt/images
   virsh -c qemu:///system pool-start default
   virsh -c qemu:///system pool-autostart default
   ```
-- [ ] `default` 네트워크가 inactive면: `virsh -c qemu:///system net-start default && virsh -c qemu:///system net-autostart default`
-- [ ] (선택) GUI로 보기: `sudo dnf install -y virt-manager`
-- [ ] (선택) Ubuntu cloud image 미리 받아두기 (매 실습마다 600MB를 받지 않게)
+- [x] `default` 네트워크가 inactive면: `virsh -c qemu:///system net-start default && virsh -c qemu:///system net-autostart default`
+- [x] (선택) GUI로 보기: `sudo dnf install -y virt-manager`
+- [x] (선택) Ubuntu cloud image 미리 받아두기 (매 실습마다 600MB를 받지 않게)
   ```bash
   mkdir -p ~/images && curl -L -o ~/images/noble-server-cloudimg-amd64.img \
     https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img
