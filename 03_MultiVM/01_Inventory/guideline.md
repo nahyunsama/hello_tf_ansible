@@ -1,0 +1,77 @@
+# M01 · 인벤토리 자동 생성
+
+**목표** — `terraform apply`가 끝나면 VM의 DHCP 주소를 담은 `inventory.ini`가 생성되게 한다. 작업 위치는 [M00](../00_Terraform/guideline.md)의 `03_MultiVM/lab/`이다.
+
+## 1. 별칭과 IPv4 연결하기
+
+`outputs.tf`에 [libvirt 0.9.9 주소 데이터 소스](https://github.com/dmacvicar/terraform-provider-libvirt/blob/v0.9.9/docs/data-sources/domain_interface_addresses.md)를 추가한다. 아래는 주소를 읽는 부분이다. 출력과 인벤토리 연결은 직접 구현한다.
+
+```hcl
+data "libvirt_domain_interface_addresses" "node" {
+  for_each = libvirt_domain.node
+  domain   = each.value.id
+  source   = "lease"
+}
+```
+
+1. `terraform plan` 후 `terraform console`에서 `data.libvirt_domain_interface_addresses.node["web01"].interfaces`를 살핀다. 값이 아직 미정이면 데이터 소스 추가만 먼저 적용한 후 다시 조회한다.
+2. `locals`의 `ips` 맵에 별칭별 IPv4 하나를 넣는다. 각 노드에서 `flatten(node.interfaces[*].addrs)`로 주소 목록을 모으고 `[for a in addresses : a.addr if a.type == "ipv4"]`로 필터링한다. 여기서 `node`와 `addresses`는 각각 노드 조회 결과와 주소 목록을 가리킨다. `one(...)`은 빈 목록에서 null을 반환하므로 비어 있거나 중복된 주소로 인벤토리를 만들지 않도록 검사한다.
+3. `output "ips"`에서 이 맵을 출력한다. `virsh -c qemu:///system net-dhcp-leases default`와 각 도메인의 `domiflist`를 대조한다. 주소가 비면 VM 부팅과 DHCP를 확인한 뒤 다시 계획한다.
+
+## 2. 파일 생성하기
+
+[T02](../../00_Terraform/02_State_and_Drift/guideline.md)에서 쓴 `hashicorp/local`을 기존 `required_providers`에 추가하고 `terraform init`을 다시 실행한다. `inventory.tf`에 `local_file.inventory`를 작성한다.
+
+- `filename`은 `"${path.module}/inventory.ini"`, `file_permission`은 `"0600"`이다.
+- `content`에는 [templatefile](https://developer.hashicorp.com/terraform/language/functions/templatefile)을 사용한다. `inventory.ini.tftpl`에 `nodes = local.nodes`, `ips = local.ips`를 넘긴다.
+- 템플릿은 `%{ for ... }`와 `%{ if ... }`를 활용한다. 역할이 `web`인 키만 `[web]`에, `loadbalancer`인 키만 `[loadbalancer]`에 넣는다. 전용 프록시가 없으면 `[loadbalancer]`에도 `web01`을 넣는다. 같은 별칭이 두 그룹에 속해도 한 대다.
+- `[all:vars]`에 `ansible_user=ubuntu`와 `ansible_ssh_private_key_file=~/.ssh/iac_lab`을 둔다. 개인키 내용은 읽지 않는다.
+
+두 대일 때의 예상 모양이다. 예시 주소는 실제 DHCP 결과로 바뀌어야 한다.
+
+```ini
+[web]
+web01 ansible_host=192.168.122.21
+web02 ansible_host=192.168.122.22
+
+[loadbalancer]
+web01
+
+[all:vars]
+ansible_user=ubuntu
+ansible_ssh_private_key_file=~/.ssh/iac_lab
+```
+
+## 3. Ansible 접속 확인
+
+`terraform plan`에서 VM 교체가 없는지 검토하고 적용한다. `ansible.cfg`에 다음을 작성한다. 이후 `-i` 생략 시 이 파일을 사용한다.
+
+```ini
+[defaults]
+inventory = ./inventory.ini
+forks = 2
+```
+
+```bash
+terraform output ips
+ansible --version
+ansible-inventory --graph
+ansible all --list-hosts
+```
+
+`ansible --version`의 설정 파일 경로가 이 폴더인지 확인한다. [A01](../../01_Ansible/01_Inventory_and_SSH/guideline.md)처럼 각 IP의 SSH 호스트 키와 사용자, 호스트 이름을 확인한다. 새로 만든 VM마다 아래를 한 번씩 실행한다.
+
+```bash
+read -rp '확인할 VM IPv4 > ' VM_IP
+ssh -i ~/.ssh/iac_lab "ubuntu@$VM_IP" 'cloud-init status --wait && hostname && sudo -n true'
+```
+
+## 완료 기준
+
+- [ ] `ansible all -m ansible.builtin.ping` 결과에 서로 다른 두 호스트의 `pong`이 보인다.
+- [ ] `ansible loadbalancer --list-hosts`에는 `web01` 하나만 보인다.
+- [ ] `inventory.ini`는 생성 결과다. 주소가 달라지면 Terraform을 다시 계획·적용하고, 템플릿을 고칠 때만 원본 파일을 편집한다.
+
+---
+
+[← M00 · Terraform으로 VM 두 대 만들기](../00_Terraform/guideline.md) · [전체 로드맵](../../README.md) · [M02 · 웹 서버 동시 구성 →](../02_Web_Cluster/guideline.md)
