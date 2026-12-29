@@ -7,8 +7,8 @@
 [A06](../../01_Ansible/06_End_to_End/guideline.md)에서 단일 VM을 정리한다. [T04](../../00_Terraform/04_KVM_Preparation/guideline.md)의 이미지와 전용 키가 남아 있는지 확인한다. README가 있는 루트에서 다음을 실행한다.
 
 ```bash
-mkdir -p 03_MultiVM/lab
-cd 03_MultiVM/lab
+mkdir -p 02_MultiVM/lab
+cd 02_MultiVM/lab
 free -h
 df -h . /var/lib/libvirt/images
 virsh -c qemu:///system list --all

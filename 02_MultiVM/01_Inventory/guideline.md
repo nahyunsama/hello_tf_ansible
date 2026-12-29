@@ -1,6 +1,6 @@
 # M01 · 인벤토리 자동 생성
 
-**목표** — `terraform apply`가 끝나면 VM의 DHCP 주소를 담은 `inventory.ini`가 생성되게 한다. 작업 위치는 [M00](../00_Terraform/guideline.md)의 `03_MultiVM/lab/`이다.
+**목표** — `terraform apply`가 끝나면 VM의 DHCP 주소를 담은 `inventory.ini`가 생성되게 한다. 작업 위치는 [M00](../00_Terraform/guideline.md)의 `02_MultiVM/lab/`이다.
 
 ## 1. 별칭과 IPv4 연결하기
 

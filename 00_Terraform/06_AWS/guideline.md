@@ -45,4 +45,4 @@ aws configure list
 
 ---
 
-[← M05 · 장애 복구와 재구축](../../03_MultiVM/05_Recovery/guideline.md) · [전체 로드맵](../../README.md) · [A07 · AWS에서 역할 재사용 →](../../01_Ansible/07_AWS/guideline.md)
+[← M05 · 장애 복구와 재구축](../../02_MultiVM/05_Recovery/guideline.md) · [전체 로드맵](../../README.md) · [A07 · AWS에서 역할 재사용 →](../../01_Ansible/07_AWS/guideline.md)

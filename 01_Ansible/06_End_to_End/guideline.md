@@ -46,8 +46,8 @@ virsh -c qemu:///system vol-list default
 - [ ] 캐시 이미지, SSH 키, 코드, 공급자 잠금 파일의 보관 여부를 결정했다. 재실습 시 이미지와 키를 재사용할 수 있다.
 - [ ] 재생성 후 수동으로 수정해야 했던 항목을 기록했다. 다음 개선 과제로 Terraform의 [주소 데이터 소스](https://github.com/dmacvicar/terraform-provider-libvirt#getting-domain-ip-addresses)를 이용해 인벤토리 주소 갱신을 자동화하는 방법을 설계해 본다.
 
-여기까지가 단일 VM 과정이다. [M00](../../03_MultiVM/00_Terraform/guideline.md)에서 VM 두 대로 확장한다. 전용 SSH 키와 캐시 이미지는 남겨 두면 다시 쓸 수 있다. 회사 계정이 준비됐다면 [T06](../../00_Terraform/06_AWS/guideline.md)으로 바로 이동해도 된다.
+여기까지가 단일 VM 과정이다. [M00](../../02_MultiVM/00_Terraform/guideline.md)에서 VM 두 대로 확장한다. 전용 SSH 키와 캐시 이미지는 남겨 두면 다시 쓸 수 있다. 회사 계정이 준비됐다면 [T06](../../00_Terraform/06_AWS/guideline.md)으로 바로 이동해도 된다.
 
 ---
 
-[← A05 · Vault](../05_Vault/guideline.md) · [전체 로드맵](../../README.md) · [M00 · Terraform으로 VM 두 대 만들기 →](../../03_MultiVM/00_Terraform/guideline.md)
+[← A05 · Vault](../05_Vault/guideline.md) · [전체 로드맵](../../README.md) · [M00 · Terraform으로 VM 두 대 만들기 →](../../02_MultiVM/00_Terraform/guideline.md)

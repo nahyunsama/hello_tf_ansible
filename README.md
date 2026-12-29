@@ -29,12 +29,12 @@ Fedora 노트북에서 **VM 한 대로 웹 서버를 구축한 뒤 두 대로 �
 | 11 | [A04 · 역할 분리](01_Ansible/04_Roles/guideline.md) | 재사용 가능한 `web` 역할 |
 | 12 | [A05 · Vault](01_Ansible/05_Vault/guideline.md) | 연습용 값의 암호화와 검증 |
 | 13 | [A06 · 통합 실습](01_Ansible/06_End_to_End/guideline.md) | 빈 환경에서 웹 서비스 재현 후 정리 |
-| 14 | [M00 · Terraform으로 VM 두 대 만들기](03_MultiVM/00_Terraform/guideline.md) | 서버별 사양과 독립된 디스크, 한 대씩 추가·제거 |
-| 15 | [M01 · 인벤토리 자동 생성](03_MultiVM/01_Inventory/guideline.md) | DHCP 주소를 반영한 Ansible 그룹 |
-| 16 | [M02 · 웹 서버 동시 구성](03_MultiVM/02_Web_Cluster/guideline.md) | 어느 서버가 응답했는지 구분되는 페이지 |
-| 17 | [M03 · Nginx 로드밸런싱](03_MultiVM/03_Load_Balancing/guideline.md) | 한 주소로 두 웹 서버에 요청 분산 |
-| 18 | [M04 · 순차 배포](03_MultiVM/04_Rolling_Update/guideline.md) | 한 대씩 배포하고 응답 확인 |
-| 19 | [M05 · 장애 복구와 재구축](03_MultiVM/05_Recovery/guideline.md) | 장애 관찰, 한 대 교체, 전체 재현과 정리 |
+| 14 | [M00 · Terraform으로 VM 두 대 만들기](02_MultiVM/00_Terraform/guideline.md) | 서버별 사양과 독립된 디스크, 한 대씩 추가·제거 |
+| 15 | [M01 · 인벤토리 자동 생성](02_MultiVM/01_Inventory/guideline.md) | DHCP 주소를 반영한 Ansible 그룹 |
+| 16 | [M02 · 웹 서버 동시 구성](02_MultiVM/02_Web_Cluster/guideline.md) | 어느 서버가 응답했는지 구분되는 페이지 |
+| 17 | [M03 · Nginx 로드밸런싱](02_MultiVM/03_Load_Balancing/guideline.md) | 한 주소로 두 웹 서버에 요청 분산 |
+| 18 | [M04 · 순차 배포](02_MultiVM/04_Rolling_Update/guideline.md) | 한 대씩 배포하고 응답 확인 |
+| 19 | [M05 · 장애 복구와 재구축](02_MultiVM/05_Recovery/guideline.md) | 장애 관찰, 한 대 교체, 전체 재현과 정리 |
 | AWS 1 | [T06 · 회사 AWS 환경](00_Terraform/06_AWS/guideline.md) | 계정과 계획 검토, 허용된 경우 EC2 한 대 |
 | AWS 2 | [A07 · AWS에서 역할 재사용](01_Ansible/07_AWS/guideline.md) | 접속 경로 확인, 배포 검증, 비용 자원 정리 |
 
@@ -45,9 +45,9 @@ Fedora 노트북에서 **VM 한 대로 웹 서버를 구축한 뒤 두 대로 �
 - **네트워크**는 libvirt의 `default` NAT와 DHCP를 사용한다. 노트북에서 사설 IP로 접근한다. 공유기 포트 포워딩은 필요 없다. 공급자 다운로드, 이미지 다운로드, 게스트 패키지 설치에는 인터넷이 필요하다.
 - `free -h`의 available과 `df -h /var/lib/libvirt/images`를 확인한다. 기본 과정은 원본 이미지, 변경분, 캐시용으로 20GiB 정도의 여유를 둔다.
 
-### 03_MultiVM 심화 과정
+### 02_MultiVM 심화 과정
 
-[A06](01_Ansible/06_End_to_End/guideline.md)에서 기본 VM을 정리한 뒤 [M00](03_MultiVM/00_Terraform/guideline.md)부터 진행한다. 기존 SSH 키와 캐시 이미지를 재사용한다. 새 VM은 각각 1 vCPU, RAM 1024MiB, 가상 디스크 10GiB로 시작한다.
+[A06](01_Ansible/06_End_to_End/guideline.md)에서 기본 VM을 정리한 뒤 [M00](02_MultiVM/00_Terraform/guideline.md)부터 진행한다. 기존 SSH 키와 캐시 이미지를 재사용한다. 새 VM은 각각 1 vCPU, RAM 1024MiB, 가상 디스크 10GiB로 시작한다.
 
 ```text
 Fedora 노트북 · Terraform + Ansible
@@ -64,7 +64,7 @@ Nginx 프록시 :8080 ──┬── web01 :80
 
 8GB 노트북에서는 **두 대만으로 M05까지** 진행할 수 있다. M03에서 호스트의 메모리 여유와 스왑 사용 추이를 보고 세 번째 VM을 추가한다. QEMU 자체의 메모리와 이미지 캐시 공간도 필요하다. 두 대 구성에서는 web01이 프록시도 맡으므로 장애 실습은 web02에서 한다.
 
-최종 목표는 직접 작성한 `03_MultiVM/lab/`에서 `terraform apply`로 VM과 인벤토리를 만들고, SSH 접속을 확인한 뒤 `ansible-playbook site.yml`로 전체 서비스를 구성하는 것이다. [M05](03_MultiVM/05_Recovery/guideline.md)에서 복구를 검증하고 같은 폴더에서 `terraform destroy`로 정리한다.
+최종 목표는 직접 작성한 `02_MultiVM/lab/`에서 `terraform apply`로 VM과 인벤토리를 만들고, SSH 접속을 확인한 뒤 `ansible-playbook site.yml`로 전체 서비스를 구성하는 것이다. [M05](02_MultiVM/05_Recovery/guideline.md)에서 복구를 검증하고 같은 폴더에서 `terraform destroy`로 정리한다.
 
 ### 실습 파일 관리
 
@@ -183,7 +183,7 @@ sudo dnf install terraform ansible-core
 
 ## 실습을 멈추거나 끝낼 때
 
-아래 명령은 기본 과정의 `lab-web01` 기준이다. 여러 VM을 운영할 때는 [M05의 중지·재개 및 정리 절차](03_MultiVM/05_Recovery/guideline.md)를 따른다.
+아래 명령은 기본 과정의 `lab-web01` 기준이다. 여러 VM을 운영할 때는 [M05의 중지·재개 및 정리 절차](02_MultiVM/05_Recovery/guideline.md)를 따른다.
 
 - **오늘만 종료**할 때는 `virsh -c qemu:///system shutdown lab-web01` 후 `virsh -c qemu:///system domstate lab-web01`로 종료를 확인한다. 다음에는 `virsh -c qemu:///system start lab-web01`을 실행하고 DHCP 주소를 다시 조회한다. 디스크와 state는 남는다.
 - **완전히 정리**할 때는 VM을 만든 T05의 `lab/`에서 `terraform state list`와 `terraform plan -destroy`로 대상을 검토한 뒤 `terraform destroy`를 실행한다. state를 먼저 지우면 관리 중인 자원을 추적하기 어렵다.
