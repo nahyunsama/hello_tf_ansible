@@ -2,6 +2,13 @@
 
 **목표** — 여러 대의 구성을 VM을 띄우지 않고 연습한다. 이름을 키로 삼아 한 항목만 교체했을 때 다른 항목이 유지되는지 확인한다.
 
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+
+```bash
+mkdir -p "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/00_Terraform/03_Modules/lab" &&
+cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/00_Terraform/03_Modules/lab"
+```
+
 ## 직접 설계하기
 
 이 폴더의 `lab/`에 아래 구조를 만든다. 명령은 항상 상위 `lab/`에서 실행한다.
@@ -19,11 +26,20 @@ lab/
 
 ## 파일별 예제
 
+T01을 마친 뒤 실행한다. 파일이 없으면 T01 가이드의 세 파일 작성 블록부터 실행한다.
+
+```bash
+mkdir -p modules/node
+cp "$ROOT"/00_Terraform/01_HCL/lab/{variables,main,outputs}.tf modules/node/
+ls modules/node
+```
+
 [T01의 세 파일](../01_HCL/guideline.md#파일별-예제)을 `modules/node/` 안에 둔다. 아래 두 파일은 루트에 둔다. 루트에서 전달한 값이 자식 변수의 기본값보다 우선한다.
 
 `main.tf`
 
-```hcl
+```bash
+cat > main.tf <<'EOF'
 locals {
   nodes = { web01 = 1536, web02 = 1024 }
 }
@@ -34,14 +50,17 @@ module "node" {
   name       = each.key
   memory_mib = each.value
 }
+EOF
 ```
 
 `outputs.tf`
 
-```hcl
+```bash
+cat > outputs.tf <<'EOF'
 output "specs" {
   value = { for key, node in module.node : key => node.spec }
 }
+EOF
 ```
 
 ## 키와 값에 따른 계획 비교
@@ -51,6 +70,26 @@ output "specs" {
 3. `outputs.tf`에 두 모듈의 결과를 하나의 맵으로 모은다. 힌트는 `{ for key, node in module.node : key => node.spec }`이다.
 4. `terraform init`, `terraform fmt -recursive`, `terraform validate`, `terraform plan`, `terraform apply` 순으로 진행한다. `terraform state list`에서 두 주소를 비교한다.
 5. `web02`만 `web03`으로 바꿔 계획을 읽는다. 이어 이름을 되돌리고 메모리만 1536으로 바꿔 다시 계획한다. 두 실험 사이에 적용하지 않는다.
+
+두 실험의 계획은 읽기만 한다. 원래 값으로 복원한 뒤 변경이 없으면 정리한다.
+
+```bash
+terraform init
+terraform fmt -recursive
+terraform validate
+terraform plan
+terraform apply
+terraform state list
+terraform output specs
+sed -i 's/web02/web03/' main.tf
+terraform plan
+sed -i 's/web03/web02/; s/web02 *= *1024/web02 = 1536/' main.tf
+terraform plan
+sed -i 's/web02 *= *1536/web02 = 1024/' main.tf
+terraform fmt
+terraform plan
+terraform destroy
+```
 
 ## 완료 기준
 

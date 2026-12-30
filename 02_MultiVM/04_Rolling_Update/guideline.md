@@ -2,6 +2,12 @@
 
 **목표** — 두 웹 서버에 새 버전을 한 대씩 배포한다. 첫 서버에서 검증이 실패하면 다음 서버가 그대로 남아야 한다. [M00](../00_Terraform/guideline.md)의 `02_MultiVM/lab/`에서 터미널 두 개를 사용한다.
 
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+
+```bash
+cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/02_MultiVM/00_Terraform/lab"
+```
+
 ## 1. 배포 중 응답 관찰
 
 첫 터미널에 [M03](../03_Load_Balancing/guideline.md)의 `LB` 값이 있는지 확인한다. 아래 명령으로 요청을 계속 보내다가 관찰이 끝나면 Ctrl+C로 멈춘다.
@@ -29,13 +35,19 @@ any_errors_fatal: true
 - `post_tasks`의 HTTP 검사가 실제 응답 본문과 배포하려는 값을 비교하는지 확인한다. 실패를 무시하는 옵션은 사용하지 않는다.
 - `group_vars/web.yml`의 `web_message`를 `v2`로 바꾼다. 먼저 검증 실패를 연습하기 위해 web01의 사후 검사에만 일시적으로 틀린 기대값을 넣는다. 예를 들어 `when: inventory_hostname == 'web01'` 조건으로 항상 실패하는 `ansible.builtin.fail` 작업을 검증 끝에 추가한다.
 
+```bash
+sed -i 's/^web_message: v1$/web_message: v2/' group_vars/web.yml
+cat group_vars/web.yml
+```
+
 ### 실패 실험용 전체 플레이북
 
 아래 예제에서 정상 배포로 전환할 때는 `web01에서 중단 연습` 작업만 제거한다. 실패하더라도 web01에 이미 배포한 v2는 그대로 남는다.
 
 `site.yml`
 
-```yaml
+```bash
+cat > site.yml <<'EOF'
 - name: 웹 서버 구성
   hosts: web
   become: true
@@ -65,6 +77,7 @@ any_errors_fatal: true
   hosts: loadbalancer
   become: true
   roles: [loadbalancer]
+EOF
 ```
 
 ```bash
@@ -80,6 +93,20 @@ ansible-playbook site.yml --limit web
 1. 임시 실패 작업을 삭제하고 `ansible-playbook site.yml --limit web`을 다시 실행한다. web01 검증 후 web02가 v2로 바뀌는지 확인한다.
 2. `web_message`를 `v1`으로 되돌려 같은 명령으로 이전 버전을 복원한다. 이어 `v2`로 다시 배포한다.
 3. 관찰을 끝내고 첫 터미널에서 `sample_multivm_responses | sort | uniq -c`를 실행한다. 두 서버의 v2 응답이 보여야 한다.
+
+두 번째 터미널에서 실행한다. 각 실행 후 첫 터미널의 버전을 확인한다.
+
+```bash
+# 아래 삭제 범위는 위 예제의 실패 작업 네 줄이다.
+sed -i '/^    - name: web01에서 중단 연습/,+3d' site.yml
+ansible-playbook site.yml --syntax-check
+ansible-playbook site.yml --limit web
+sed -i 's/^web_message: v2$/web_message: v1/' group_vars/web.yml
+ansible-playbook site.yml --limit web
+sed -i 's/^web_message: v1$/web_message: v2/' group_vars/web.yml
+ansible-playbook site.yml --limit web
+ansible-playbook site.yml
+```
 
 ## 완료 기준
 

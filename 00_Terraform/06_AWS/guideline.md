@@ -10,6 +10,13 @@
 | cloud-init과 전용 키 | 승인된 로그인 방식과 이미지의 기본 사용자 |
 | 로컬 state | 회사 표준 백엔드, 접근 권한, 잠금과 프로젝트별 경로 |
 
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+
+```bash
+mkdir -p "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/00_Terraform/06_AWS/lab" &&
+cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/00_Terraform/06_AWS/lab"
+```
+
 ## 1. 계정과 접속 환경 확인
 
 회사에서 지정한 인증 방식을 사용한다. [IAM Identity Center](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sso.html)를 쓴다면 AWS CLI v2에서 다음처럼 진행한다. `company-lab`은 예시 프로필이다. 기존 프로필이 있으면 첫 줄은 생략한다.
@@ -37,9 +44,38 @@ aws configure list
 
 `versions.tf`에 회사 표준 백엔드와 공급자 요구 사항을 설정한 뒤 아래 파일을 추가한다. 공급자 설정은 한 번만 선언한다. 입력은 승인된 실행 환경에서 전달한다. 이 예제는 AMI에 접속 수단이 준비되어 있다고 가정한다. 별도 키 페어나 인스턴스 프로파일이 필요하면 계획 전에 회사 설정을 반영한다.
 
+기존 S3 백엔드와 AWS 공급자 6.x를 사용하는 경우의 예시다. 회사 설정에 맞춰 조정한다. 설정 파일에는 기존 bucket, 실습 전용 key, region 등을 지정한다. 태그 입력 형식은 `{"Name":"iac-lab"}`이다. 계정이 일치해야 진행한다. 종료까지 이 셸을 유지한다.
+
+```bash
+cat > versions.tf <<'EOF'
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.0"
+    }
+  }
+  backend "s3" {}
+}
+EOF
+read -rp '승인된 백엔드 설정 파일 절대 경로 > ' BACKEND
+read -rp '승인 계정 ID > ' TF_VAR_account_id
+read -rp '리전 > ' TF_VAR_region
+read -rp 'AMI ID > ' TF_VAR_ami_id
+read -rp '인스턴스 유형 > ' TF_VAR_instance_type
+read -rp '서브넷 ID > ' TF_VAR_subnet_id
+read -rp '보안 그룹 ID > ' TF_VAR_security_group_id
+read -rp '필수 태그 JSON > ' TF_VAR_tags
+export TF_VAR_account_id TF_VAR_region TF_VAR_ami_id TF_VAR_instance_type
+export TF_VAR_subnet_id TF_VAR_security_group_id TF_VAR_tags
+export AWS_REGION="$TF_VAR_region"
+aws sts get-caller-identity --query Account --output text
+```
+
 `main.tf`
 
-```hcl
+```bash
+cat > main.tf <<'EOF'
 variable "account_id" { type = string }
 variable "region" { type = string }
 variable "ami_id" { type = string }
@@ -75,6 +111,18 @@ resource "aws_instance" "web" {
 output "account_id" { value = data.aws_caller_identity.current.account_id }
 output "instance_id" { value = aws_instance.web.id }
 output "private_ip" { value = aws_instance.web.private_ip }
+EOF
+```
+
+초기화 후 기존 관리 자원이 보이면 백엔드 경로부터 다시 확인한다.
+
+```bash
+terraform init -backend-config="$BACKEND"
+terraform fmt
+terraform validate
+terraform workspace show
+terraform state list
+terraform plan
 ```
 
 **여기까지가 계획 실습이다.** 실습 권한이 조회로 한정된 경우에는 허용된 조회까지만 수행한다. 접속 방식, 비용 한도, 삭제 권한이 불분명하면 생성 전에 회사 담당자와 확인한다.
@@ -84,6 +132,15 @@ output "private_ip" { value = aws_instance.web.private_ip }
 - 사용할 시간과 정리 시각을 먼저 정한다. 무료 사용 가능 여부를 가정하지 않는다. [보안 그룹](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html)은 회사가 지정한 접속 경로와 범위로 제한하고 SSH를 인터넷 전체에 열지 않는다.
 - 승인된 절차로 계획을 적용한다. `terraform output`에서 접속 대상을 확인하고 [A07](../../01_Ansible/07_AWS/guideline.md)로 바로 이동한다.
 - A07을 이어 할 수 없으면 이 작업 폴더에서 `terraform plan -destroy`로 대상 확인 후 회사 절차에 따라 정리한다. [인스턴스를 중지해도](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-lifecycle.html) 보관 중인 스토리지 비용이 남을 수 있다.
+
+직접 생성이 승인된 경우에만 실행하고 A07로 이어간다.
+
+```bash
+terraform apply
+terraform output instance_id
+terraform output -raw private_ip
+echo
+```
 
 **완료 기준** — 계획에서 회사 소유의 기존 자원과 이번에 생성할 자원을 구분하고, 생성한 경우 A07의 정리까지 마친다.
 

@@ -2,9 +2,16 @@
 
 **목표** — 같은 선언을 반복해도 원하는 상태가 이미 맞으면 변경이 일어나지 않는 성질을 관찰한다. 이 세션에서만 Fedora 자체를 대상으로 하며, 관리자 권한 없이 전용 폴더 안의 파일 하나만 만진다.
 
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+
+```bash
+mkdir -p "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/01_Ansible/00_Localhost/lab" &&
+cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/01_Ansible/00_Localhost/lab"
+```
+
 ## 실습
 
-이 가이드 옆에서 `mkdir -p lab && cd lab`을 실행한다. 아래 명령의 `localhost,` 끝 쉼표는 한 호스트짜리 목록을 의미한다. `-c local`은 SSH 없이 로컬에서 실행한다.
+아래 명령의 `localhost,` 끝 쉼표는 한 호스트짜리 목록을 의미한다. `-c local`은 SSH 없이 로컬에서 실행한다.
 
 ```bash
 ansible --version
@@ -14,7 +21,8 @@ ansible-doc ansible.builtin.copy
 
 `pong`을 확인한 뒤 `hello.yml`을 직접 작성한다. 한 번의 실행에서 특정 호스트에 적용할 일들을 묶은 단위를 play라고 하며, 각 작업은 task라고 한다.
 
-```yaml
+```bash
+cat > hello.yml <<'EOF'
 ---
 - name: 로컬 파일 관리
   hosts: localhost
@@ -26,12 +34,24 @@ ansible-doc ansible.builtin.copy
         dest: "{{ playbook_dir }}/hello.txt"
         content: "hello, Ansible\n"
         mode: "0644"
+EOF
 ```
 
 1. `ansible-playbook -i 'localhost,' hello.yml --syntax-check`로 YAML과 플레이북 구조를 검사한다.
 2. `ansible-playbook -i 'localhost,' hello.yml --check --diff`로 차이를 예측한다. `ls`로 파일이 아직 없는지 확인한다.
 3. `ansible-playbook -i 'localhost,' hello.yml`을 두 번 실행한다. 각 실행 마지막의 `PLAY RECAP`에서 `changed`를 비교한다.
 4. `hello.txt`를 손으로 수정한다. 다시 실행하면 어느 내용이 남는지 예측하고 확인한다.
+
+1~3번 실행 순서
+
+```bash
+ansible-playbook -i 'localhost,' hello.yml --syntax-check
+ansible-playbook -i 'localhost,' hello.yml --check --diff
+ls -l
+ansible-playbook -i 'localhost,' hello.yml
+cat hello.txt
+ansible-playbook -i 'localhost,' hello.yml
+```
 
 ## 파일 복구 실험
 
@@ -48,7 +68,8 @@ ansible-playbook -i 'localhost,' hello.yml
 
 `cleanup.yml`
 
-```yaml
+```bash
+cat > cleanup.yml <<'EOF'
 - name: 실습 파일 정리
   hosts: localhost
   connection: local
@@ -58,9 +79,16 @@ ansible-playbook -i 'localhost,' hello.yml
       ansible.builtin.file:
         path: "{{ playbook_dir }}/hello.txt"
         state: absent
+EOF
 ```
 
 `ansible-playbook -i 'localhost,' cleanup.yml`을 두 번 실행한다. 두 번째에는 파일이 이미 없으므로 `changed=0`이다.
+
+```bash
+ansible-playbook -i 'localhost,' cleanup.yml
+ansible-playbook -i 'localhost,' cleanup.yml
+test ! -e hello.txt && echo '정리 완료'
+```
 
 ## 완료 기준 및 정리
 

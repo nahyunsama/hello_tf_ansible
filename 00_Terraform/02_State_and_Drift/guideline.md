@@ -2,6 +2,13 @@
 
 **목표** — 코드가 기대하는 내용, 디스크에 있는 파일, Terraform이 마지막으로 기억한 상태를 구분한다. 외부에서 발생한 차이를 드리프트라고 한다.
 
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+
+```bash
+mkdir -p "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/00_Terraform/02_State_and_Drift/lab" &&
+cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/00_Terraform/02_State_and_Drift/lab"
+```
+
 ## 실습 전 준비
 
 새 `lab/`에 들어간다. 인터넷을 통해 [hashicorp/local 공급자](https://registry.terraform.io/providers/hashicorp/local/latest/docs/resources/file)를 처음 내려받는다. 이 실습에서만 쓸 `notice.txt`가 없는지 확인한다. 같은 이름의 기존 파일은 덮어쓸 수 있다.
@@ -10,7 +17,8 @@
 
 `versions.tf`
 
-```hcl
+```bash
+cat > versions.tf <<'EOF'
 terraform {
   required_providers {
     local = {
@@ -19,15 +27,18 @@ terraform {
     }
   }
 }
+EOF
 ```
 
 `main.tf`
 
-```hcl
+```bash
+cat > main.tf <<'EOF'
 resource "local_file" "notice" {
   filename = "${path.module}/notice.txt"
   content  = "managed\n"
 }
+EOF
 ```
 
 ## 변경을 한 번에 하나씩 관찰하기
@@ -45,6 +56,29 @@ resource "local_file" "notice" {
 | 재확인 | `terraform apply`, `terraform plan` | 변경이 0건인지 |
 
 공급자는 파일의 체크섬도 확인한다. 외부 수정이 파일 부재로 판단되어 생성 계획으로 보일 수 있다. 계획 표시를 먼저 읽고 리소스가 항상 제자리에서 수정된다고 가정하지 않는다.
+
+표의 순서대로 한 줄씩 실행한다. 첫 적용 전에 기존 notice.txt가 없는지 확인한다.
+
+```bash
+terraform init
+grep version .terraform.lock.hcl
+terraform fmt
+terraform validate
+terraform apply
+cat notice.txt
+terraform state show local_file.notice
+printf 'manual\n' > notice.txt
+terraform plan
+terraform apply
+cat notice.txt
+sed -i 's/managed/version 2/' main.tf
+terraform plan
+terraform apply
+cat notice.txt
+terraform plan
+terraform destroy
+test ! -e notice.txt && echo '삭제 확인'
+```
 
 ## 완료 기준 및 정리
 

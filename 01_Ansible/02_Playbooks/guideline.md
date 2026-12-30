@@ -2,6 +2,14 @@
 
 **목표** — 패키지, 서비스, 파일을 각각 적절한 모듈로 관리한다. [A01](../01_Inventory_and_SSH/guideline.md)의 `lab/`에서 작업한다. 대상은 `web` 그룹의 Ubuntu VM 한 대다.
 
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+
+```bash
+cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/01_Ansible/01_Inventory_and_SSH/lab"
+VM_IP=$(awk '/^web01 / {split($2,a,"="); print a[2]}' inventory.ini)
+echo "$VM_IP"
+```
+
 ## 직접 작성할 파일
 
 `site.yml`에 play 하나를 만든다. `hosts: web`과 `become: true`를 지정한다. 기본 facts 수집은 유지한다. 아래 순서로 각 task에 목적이 보이는 이름을 붙인다.
@@ -19,7 +27,8 @@
 
 `site.yml`
 
-```yaml
+```bash
+cat > site.yml <<'EOF'
 - name: 웹 서버 구성
   hosts: web
   become: true
@@ -54,6 +63,7 @@
     - name: 본문 비교
       ansible.builtin.assert:
         that: page.content | trim == 'lab-web01 ready'
+EOF
 ```
 
 ## 적용과 재실행
@@ -66,6 +76,16 @@ ansible-playbook -i inventory.ini site.yml --limit web01
 ```
 
 호스트에서도 `curl -fsS "http://$VM_IP/"`로 본문을 확인한다. 셸에 주소가 없으면 A01에서처럼 다시 설정한다. 게스트 내부에서는 성공하는데 호스트에서 실패하면 주소와 서비스 수신 포트, 방화벽 경로를 확인한다.
+
+수동 변경 전후와 복구된 본문을 비교한다. 마지막 본문은 lab-web01 ready다.
+
+```bash
+curl -fsS "http://$VM_IP/"
+ansible -i inventory.ini web01 -b -m ansible.builtin.copy -a 'dest=/var/www/html/index.html content=manual mode=0644'
+curl -fsS "http://$VM_IP/"
+ansible-playbook -i inventory.ini site.yml --limit web01
+curl -fsS "http://$VM_IP/"
+```
 
 ## 완료 기준
 

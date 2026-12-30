@@ -2,6 +2,12 @@
 
 **목표** — 서비스 중지, VM 교체, 전체 삭제를 구분한다. 세 단계마다 요청 결과와 Terraform 변경 범위를 비교한다. [M00](../00_Terraform/guideline.md)의 `02_MultiVM/lab/`에서 진행한다. 교체할 VM에 보관해야 할 데이터가 있으면 먼저 호스트에 옮긴다.
 
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다.
+
+```bash
+cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/02_MultiVM/00_Terraform/lab"
+```
+
 ## 1. 웹 서버 한 대만 멈추기
 
 [M03](../03_Load_Balancing/guideline.md)의 `LB`와 `sample_multivm_responses`를 준비한다. `ansible web02 --list-hosts`로 실습 대상 한 대를 확인한다. **두 대 구성에서는 web01이 프록시도 맡으므로 web02에서만 장애를 만든다.**
@@ -39,6 +45,30 @@ before2=$(virsh -c qemu:///system domuuid mv-web02)
 3. 검토 후 `terraform apply`를 실행한다. `ansible-playbook site.yml --limit loadbalancer`로 프록시의 upstream도 갱신한다. 이제 web01만 응답해야 한다.
 4. 원래 키를 복원하고 다시 계획·적용한다. [M01](../01_Inventory/guideline.md)처럼 새 주소, VM 신원, SSH 호스트 키와 cloud-init 완료를 확인한다. 이전 IP가 재사용됐다면 [A01](../../01_Ansible/01_Inventory_and_SSH/guideline.md)의 호스트 키 갱신 절차를 따른다.
 5. `ansible-playbook site.yml`을 실행한다. 웹 서버 배포 후 프록시 설정이 갱신된다. web01의 UUID는 유지되고 web02의 UUID는 바뀌었는지, 두 서버가 다시 v2를 제공하는지 확인한다.
+
+2~4번 실행 예시다. 각 계획에서 삭제 범위를 확인한다.
+
+```bash
+sed -i '/web02 *=/s/^/#/' locals.tf
+terraform plan
+terraform apply
+ansible-playbook site.yml --limit loadbalancer
+sample_multivm_responses | sort | uniq -c
+sed -i '/web02 *=/s/^ *# *//' locals.tf
+terraform fmt
+terraform plan
+terraform apply
+terraform output ips
+virsh -c qemu:///system domifaddr mv-web02 --source lease
+```
+
+M01의 새 VM 접속 확인 후 실행한다.
+
+```bash
+ansible all -m ansible.builtin.ping
+ansible-playbook site.yml
+sample_multivm_responses | sort | uniq -c
+```
 
 복원과 재배포가 끝난 뒤 실행한다. web01의 UUID는 같고 web02의 UUID만 달라야 한다.
 
@@ -95,6 +125,7 @@ terraform plan -destroy
 이 폴더에서 만든 `mv-` 도메인과 디스크, seed, 공유 원본, 생성 인벤토리만 삭제하는 계획인지 확인한다. 기존 `default` 네트워크와 풀은 유지한다. 검토 후 `terraform destroy`를 실행한다.
 
 ```bash
+terraform destroy
 terraform state list
 virsh -c qemu:///system list --all
 virsh -c qemu:///system vol-list default

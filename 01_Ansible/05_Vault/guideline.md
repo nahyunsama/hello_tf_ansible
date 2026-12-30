@@ -2,6 +2,12 @@
 
 **목표** — 파일에 저장된 값과 실행 중 출력되는 값을 각각 보호한다. [A01의 작업 폴더](../01_Inventory_and_SSH/guideline.md)에서 별도 플레이북으로 연습한다. 회사 비밀값과 실제 SSH 키는 사용하지 않는다.
 
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+
+```bash
+cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/01_Ansible/01_Inventory_and_SSH/lab"
+```
+
 ## 1. 암호화 파일 만들기
 
 ```bash
@@ -17,7 +23,8 @@ ansible-vault create vars/practice.yml
 
 `vault-check.yml`
 
-```yaml
+```bash
+cat > vault-check.yml <<'EOF'
 - name: 암호화된 연습용 값 검증
   hosts: localhost
   connection: local
@@ -31,6 +38,7 @@ ansible-vault create vars/practice.yml
           - practice_token is defined
           - practice_token | length >= 8
       no_log: true
+EOF
 ```
 
 1. `hosts: localhost`, `connection: local`, `gather_facts: false`를 사용한다. `vars_files`에 `vars/practice.yml`을 추가한다.
@@ -43,6 +51,17 @@ ansible-vault create vars/practice.yml
    ```
 
 4. `ansible-vault edit vars/practice.yml`로 값을 짧게 바꿔 실패를 확인한 뒤 복구한다. 일반 웹 배포도 `ansible-playbook -i inventory.ini site.yml`로 다시 확인한다.
+
+첫 편집은 `practice_token: short`, 두 번째는 `practice_token: sample-for-lab`으로 저장한다. 첫 검사는 실패하고 두 번째는 통과해야 한다.
+
+```bash
+head -n 1 vars/practice.yml
+ansible-vault edit vars/practice.yml
+ansible-playbook -i 'localhost,' vault-check.yml --ask-vault-pass
+ansible-vault edit vars/practice.yml
+ansible-playbook -i 'localhost,' vault-check.yml --ask-vault-pass
+ansible-playbook -i inventory.ini site.yml
+```
 
 ## 완료 기준
 

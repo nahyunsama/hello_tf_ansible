@@ -2,6 +2,12 @@
 
 **시작 조건** — [T06](../../00_Terraform/06_AWS/guideline.md)에서 생성한 실습 대상과 승인된 접속 경로가 있다. 계획까지만 진행했다면 아래 환경별 차이를 정리하고 세션을 마친다.
 
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다.
+
+```bash
+cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/01_Ansible/01_Inventory_and_SSH/lab"
+```
+
 ## 1. 실행 대상을 분리하기
 
 [A04](../04_Roles/guideline.md)의 `site.yml`과 `roles/web/`을 재사용한다. A01의 공통 작업 폴더에 `inventory-aws.ini`를 새로 만들고 KVM용 `inventory.ini`는 보존한다.
@@ -18,10 +24,21 @@ aws_web01 ansible_host=192.0.2.10 ansible_user=ubuntu
 ```
 
 ```bash
+read -rp 'T06 사설 IPv4 > ' AWS_IP
+printf '[web]\naws_web01 ansible_host=%s ansible_user=ubuntu\n' "${AWS_IP:?주소 확인}" > inventory-aws.ini
+cat inventory-aws.ini
+ssh "ubuntu@$AWS_IP" 'cloud-init status --wait && hostname && sudo -n true'
 ansible-inventory -i inventory-aws.ini --graph
 ansible -i inventory-aws.ini web --list-hosts
 ansible -i inventory-aws.ini aws_web01 -m ansible.builtin.ping
 ansible -i inventory-aws.ini aws_web01 -m ansible.builtin.setup -a 'filter=ansible_distribution*'
+```
+
+출력이 root인지 확인한다.
+
+```bash
+ssh-add -l
+ansible -i inventory-aws.ini aws_web01 -b -m ansible.builtin.command -a 'id -un'
 ```
 
 ## 2. 한 대로 한정해 배포하기
@@ -44,6 +61,22 @@ ansible -i inventory-aws.ini aws_web01 -m ansible.builtin.uri \
 2. `terraform state list`, `terraform plan -destroy`에서 실습 소유의 자원만 제거되는지 확인한다. 회사에서 지정한 절차로 삭제한다. 직접 실행하는 환경이라면 `terraform destroy`의 최종 계획도 확인한다.
 3. [EC2 종료 후](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/terminating-instances.html) 실습 인스턴스의 종료 상태와 별도 EBS 볼륨, 스냅샷, 할당된 공인 주소 등 남은 과금 자원을 확인한다. 공유 자원은 유지한다. 삭제 권한이 없거나 실패하면 담당자에게 대상과 상태를 즉시 알린다.
 4. 임시 인벤토리에서 만료된 주소를 제거한다. 로컬과 AWS에서 공통으로 쓴 역할, 바뀐 연결 설정, 정리 결과를 기록한다.
+
+T06 셸에서 실행한다. 마지막 결과는 terminated다.
+
+```bash
+cd "$ROOT/00_Terraform/06_AWS/lab"
+aws sts get-caller-identity
+terraform workspace show
+instance=$(terraform output -raw instance_id)
+terraform state list
+terraform plan -destroy
+# 승인된 직접 삭제 환경에서 대상 확인 후 실행
+terraform destroy
+terraform state list
+aws ec2 wait instance-terminated --instance-ids "${instance:?ID 확인}"
+aws ec2 describe-instances --instance-ids "$instance" --query 'Reservations[].Instances[].State.Name'
+```
 
 **완료 기준** — 역할을 재사용한 근거와 환경에 따라 달라진 부분을 설명하고 실습용 과금 자원이 남지 않았는지 확인했다.
 

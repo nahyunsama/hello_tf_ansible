@@ -2,11 +2,19 @@
 
 **목표** — `lab-web01`이 공개키로 부팅되고 호스트에서 SSH로 접속되는 상태까지 만든다. 웹 서버 구성은 A02부터 맡는다. 이 폴더에 `lab/`을 만들고 아래 파일을 직접 작성한다. 이 작업 폴더와 state는 A06까지 보관한다.
 
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+
+```bash
+mkdir -p "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/00_Terraform/05_Libvirt_VM/lab" &&
+cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/00_Terraform/05_Libvirt_VM/lab"
+```
+
 ## 1. 공급자 연결
 
 `versions.tf`에 아래 연결 정보를 작성한다. 이 과정은 [dmacvicar/libvirt 0.9.9](https://github.com/dmacvicar/terraform-provider-libvirt/releases/tag/v0.9.9)의 스키마를 기준으로 한다. 0.8의 `disk {}`, `network_interface {}` 예제는 문법이 다르다.
 
-```hcl
+```bash
+cat > versions.tf <<'EOF'
 terraform {
   required_providers {
     libvirt = {
@@ -19,6 +27,7 @@ terraform {
 provider "libvirt" {
   uri = "qemu:///system"
 }
+EOF
 ```
 
 `terraform init`을 실행한다. 아래 각 단계에서 `terraform fmt`와 `terraform validate`로 속성 이름을 확인한다. 막히면 `terraform providers schema -json | less`로 실제 설치한 스키마를 조회한다.
@@ -38,11 +47,13 @@ provider "libvirt" {
 
 `user-data.yaml.tftpl`에는 다음 형태로 기본 사용자 `ubuntu`의 키를 넣는다. `#cloud-config`는 첫 줄에 유지한다.
 
-```yaml
+```bash
+cat > user-data.yaml.tftpl <<'EOF'
 #cloud-config
 ssh_pwauth: false
 ssh_authorized_keys:
   - ${public_key}
+EOF
 ```
 
 `templatefile("${path.module}/user-data.yaml.tftpl", { public_key = trimspace(file(pathexpand("~/.ssh/iac_lab.pub"))) })`로 템플릿을 읽는다. 개인키와 비밀번호는 넣지 않는다. 첫 부팅이 끝난 디스크에서는 user-data만 바꿔도 초기화 작업이 다시 실행되지 않을 수 있다.
@@ -61,7 +72,8 @@ ssh_authorized_keys:
 
 `storage.tf`
 
-```hcl
+```bash
+cat > storage.tf <<'EOF'
 resource "libvirt_volume" "base" {
   name   = "lab-web01-base.qcow2"
   pool   = "default"
@@ -79,11 +91,13 @@ resource "libvirt_volume" "root" {
     format = { type = "qcow2" }
   }
 }
+EOF
 ```
 
 `cloudinit.tf`
 
-```hcl
+```bash
+cat > cloudinit.tf <<'EOF'
 resource "libvirt_cloudinit_disk" "seed" {
   name = "lab-web01-seed.iso"
   meta_data = yamlencode({
@@ -100,11 +114,13 @@ resource "libvirt_volume" "seed" {
   pool   = "default"
   create = { content = { url = libvirt_cloudinit_disk.seed.path } }
 }
+EOF
 ```
 
 `main.tf`
 
-```hcl
+```bash
+cat > main.tf <<'EOF'
 resource "libvirt_domain" "web" {
   name        = "lab-web01"
   type        = "kvm"
@@ -136,17 +152,21 @@ resource "libvirt_domain" "web" {
     }]
   }
 }
+EOF
 ```
 
 `outputs.tf`
 
-```hcl
+```bash
+cat > outputs.tf <<'EOF'
 output "vm_name" { value = libvirt_domain.web.name }
+EOF
 ```
 
 ## 4. 적용과 인수 확인
 
 ```bash
+terraform init
 terraform fmt
 terraform validate
 terraform plan
@@ -182,6 +202,16 @@ terraform plan
 | 볼륨 읽기 실패 | 호스트에서 원본을 읽을 수 있는지, VM이 풀 안의 볼륨을 참조하는지 확인한다. SELinux는 켜 둔다. |
 | IP가 없음 | VM 실행 상태, `default` 네트워크, NIC의 MAC과 DHCP 임대 목록을 차례로 대조한다. |
 | SSH 공개키 거부 | 사용자 `ubuntu`, 공개키와 개인키의 쌍, seed ISO 연결과 YAML 들여쓰기를 확인한다. |
+
+**선택 사항** A01로 넘어가면 다음 블록 전체를 건너뛴다.
+
+```bash
+terraform state list
+terraform plan -destroy
+# A01을 진행하지 않고 다섯 리소스만 정리할 때
+terraform destroy
+virsh -c qemu:///system list --all
+```
 
 실습을 이어 갈 때는 VM을 유지한다. 여기서 끝내려면 [정리 절차](../../README.md)를 따른다.
 

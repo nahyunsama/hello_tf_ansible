@@ -2,6 +2,14 @@
 
 **목표** — 새 VM에서 수동 설정 없이 같은 웹 서비스를 재현하고 모든 실습 자원을 정리한다. 실습용 VM 안의 데이터가 삭제되므로 보관할 내용은 미리 호스트로 옮긴다.
 
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다.
+
+```bash
+cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/01_Ansible/01_Inventory_and_SSH/lab"
+VM_IP=$(awk '/^web01 / {split($2,a,"="); print a[2]}' inventory.ini)
+echo "$VM_IP"
+```
+
 ## 1. 기준선 기록
 
 호스트에서 터미널 두 개를 연다. **T**는 [T05](../../00_Terraform/05_Libvirt_VM/guideline.md)의 `lab/`, **A**는 [A01](../01_Inventory_and_SSH/guideline.md)의 `lab/`이다.
@@ -32,6 +40,30 @@ T에서 `terraform plan`, A에서 `ansible-playbook -i inventory.ini site.yml --
 3. A에서 새 주소와 호스트 키를 확인하고 [A01](../01_Inventory_and_SSH/guideline.md)의 접속 절차를 반복한다. `VM_IP`와 `inventory.ini`를 갱신한다. `cloud-init status --wait` 완료 후 `ping`까지 확인한다.
 4. A에서 `ansible-playbook -i inventory.ini site.yml --limit web01`을 두 번 실행한다. 첫 실행의 변경 건수와 두 번째 결과를 비교한다. `curl -fsSi "http://$VM_IP/"`의 본문과 실습 헤더를 기준선과 대조한다.
 
+T 터미널에서 1~2번을 실행한다. 삭제 범위를 먼저 확인한다.
+
+```bash
+cd "$ROOT/00_Terraform/05_Libvirt_VM/lab"
+terraform state list
+terraform plan -destroy
+terraform destroy
+virsh -c qemu:///system list --all
+terraform plan
+terraform apply
+virsh -c qemu:///system domifaddr lab-web01 --source lease
+```
+
+A 터미널에서 3~4번을 실행한다. SSH 경고가 나오면 A01의 신원 확인 절차를 마친 뒤 계속한다.
+
+```bash
+read -rp '새 VM IPv4 > ' VM_IP
+ssh -i ~/.ssh/iac_lab "ubuntu@$VM_IP" 'cloud-init status --wait && hostname'
+printf '[web]\nweb01 ansible_host=%s ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/iac_lab\n' "${VM_IP:?주소 확인}" > inventory.ini
+ansible -i inventory.ini web -m ansible.builtin.ping
+ansible-playbook -i inventory.ini site.yml --limit web01
+ansible-playbook -i inventory.ini site.yml --limit web01
+```
+
 ### 재구축 후 응답 자동 비교
 
 A 터미널에서 A04 기본값으로 복구했을 때의 검사 예제다. 첫 줄은 본문을, 두 번째 줄은 헤더를 검사한다. 둘 다 일치하면 성공 문구가 나온다.
@@ -47,6 +79,8 @@ echo '재구축 검증 성공'
 T에서 다시 삭제 계획을 살피고 `terraform destroy`를 실행한다. 아래 세 가지를 확인한다.
 
 ```bash
+terraform plan -destroy
+terraform destroy
 terraform state list
 virsh -c qemu:///system list --all
 virsh -c qemu:///system vol-list default

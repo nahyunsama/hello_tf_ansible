@@ -2,6 +2,12 @@
 
 **목표** — 한 번의 플레이북 실행으로 두 대에 Nginx를 설치한다. 응답 본문만 보고도 어떤 서버가 어떤 버전을 제공하는지 구별한다. [M00](../00_Terraform/guideline.md)의 `02_MultiVM/lab/`에서 작업한다.
 
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+
+```bash
+cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/02_MultiVM/00_Terraform/lab"
+```
+
 ## 1. 기존 역할 재사용
 
 1. [A04](../../01_Ansible/04_Roles/guideline.md)에서 작성한 `roles/web/`과 `site.yml`을 이 실습 폴더로 복사한다. 이전 인벤토리와 Vault 파일은 가져오지 않는다.
@@ -9,16 +15,27 @@
 3. `group_vars/web.yml`에 `web_message: v1`, `web_environment: multivm`을 정의한다. `roles/web/templates/index.html.j2`의 본문은 `{{ inventory_hostname }} {{ web_message }}` 한 줄로 한다.
 4. 각 호스트의 `post_tasks`에서 `ansible.builtin.uri`로 `http://127.0.0.1/`을 조회한다. HTTP 200과 해당 호스트의 별칭 및 버전이 맞는지 `assert`로 확인한다.
 
+A04 역할을 복사하고 site.yml은 아래 전체 예제로 작성한다.
+
+```bash
+mkdir -p roles group_vars host_vars
+cp -r "$ROOT/01_Ansible/01_Inventory_and_SSH/lab/roles/web" roles/
+ls roles/web/templates
+```
+
 `group_vars/web.yml`
 
-```yaml
+```bash
+cat > group_vars/web.yml <<'EOF'
 web_message: v1
 web_environment: multivm
+EOF
 ```
 
 `site.yml`
 
-```yaml
+```bash
+cat > site.yml <<'EOF'
 - name: 웹 서버 구성
   hosts: web
   become: true
@@ -36,6 +53,7 @@ web_environment: multivm
         - name: 본문 비교
           ansible.builtin.assert:
             that: page.content | trim == (inventory_hostname ~ ' ' ~ web_message)
+EOF
 ```
 
 각 VM에서 자기 주소로 요청하므로 web02가 web01의 본문을 반환하면 web02의 검증이 실패한다.
@@ -64,6 +82,18 @@ curl -fsS "http://$WEB2/"
 ## 3. 그룹 값과 개별 값 비교
 
 `host_vars/web02.yml`에만 `web_message: preview`를 추가한다. `ansible-playbook site.yml --limit web02`를 실행하고 두 주소를 다시 조회한다. 실험이 끝나면 해당 변수 정의를 제거하고 `web` 그룹 전체에 다시 적용한다.
+
+web02.yml이 없는 첫 실습 기준이다. 마지막에는 빈 변수 맵을 저장한다.
+
+```bash
+echo 'web_message: preview' > host_vars/web02.yml
+ansible-playbook site.yml --limit web02
+curl -fsS "http://$WEB1/"
+curl -fsS "http://$WEB2/"
+echo '{}' > host_vars/web02.yml
+ansible-playbook site.yml --limit web
+curl -fsS "http://$WEB2/"
+```
 
 ## 완료 기준
 

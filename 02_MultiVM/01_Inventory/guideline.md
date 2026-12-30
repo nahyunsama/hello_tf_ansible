@@ -2,16 +2,24 @@
 
 **목표** — `terraform apply`가 끝나면 VM의 DHCP 주소를 담은 `inventory.ini`가 생성되게 한다. 작업 위치는 [M00](../00_Terraform/guideline.md)의 `02_MultiVM/lab/`이다.
 
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+
+```bash
+cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/02_MultiVM/00_Terraform/lab"
+```
+
 ## 1. 별칭과 IPv4 연결하기
 
-`outputs.tf`에 [libvirt 0.9.9 주소 데이터 소스](https://github.com/dmacvicar/terraform-provider-libvirt/blob/v0.9.9/docs/data-sources/domain_interface_addresses.md)를 추가한다. 아래는 주소를 읽는 부분이다. 아래 2절의 예제를 사용하면 주소 계산과 출력은 `inventory.tf`에 함께 정의된다. 같은 이름의 블록을 두 번 선언하지 않는다.
+새 파일 `addresses.tf`에 [libvirt 0.9.9 주소 데이터 소스](https://github.com/dmacvicar/terraform-provider-libvirt/blob/v0.9.9/docs/data-sources/domain_interface_addresses.md)를 추가한다. 아래는 주소를 읽는 부분이다. 아래 2절의 예제를 사용하면 주소 계산과 출력은 `inventory.tf`에 함께 정의된다. 같은 이름의 블록을 두 번 선언하지 않는다.
 
-```hcl
+```bash
+cat > addresses.tf <<'EOF'
 data "libvirt_domain_interface_addresses" "node" {
   for_each = libvirt_domain.node
   domain   = each.value.id
   source   = "lease"
 }
+EOF
 ```
 
 1. `terraform plan` 후 `terraform console`에서 `data.libvirt_domain_interface_addresses.node["web01"].interfaces`를 살핀다. 값이 아직 미정이면 데이터 소스 추가만 먼저 적용한 후 다시 조회한다.
@@ -46,9 +54,27 @@ ansible_ssh_private_key_file=~/.ssh/iac_lab
 
 기존 `required_providers` 안에 `local = { source = "hashicorp/local", version = "~> 2.5" }`을 추가한다. 아래 코드는 앞에서 선언한 데이터 소스를 참조한다.
 
+M00의 versions.tf 전체를 교체한다.
+
+```bash
+cat > versions.tf <<'EOF'
+terraform {
+  required_providers {
+    libvirt = { source = "dmacvicar/libvirt", version = "0.9.9" }
+    local   = { source = "hashicorp/local", version = "~> 2.5" }
+  }
+}
+provider "libvirt" {
+  uri = "qemu:///system"
+}
+EOF
+terraform init
+```
+
 `inventory.tf`
 
-```hcl
+```bash
+cat > inventory.tf <<'EOF'
 locals {
   ips = {
     for key, node in data.libvirt_domain_interface_addresses.node :
@@ -72,11 +98,13 @@ resource "local_file" "inventory" {
     }
   }
 }
+EOF
 ```
 
 `inventory.ini.tftpl`
 
-```ini
+```bash
+cat > inventory.ini.tftpl <<'EOF'
 [web]
 %{ for key, node in nodes ~}
 %{ if node.role == "web" ~}
@@ -98,16 +126,30 @@ web01
 [all:vars]
 ansible_user=ubuntu
 ansible_ssh_private_key_file=~/.ssh/iac_lab
+EOF
+```
+
+추가 대상이 인벤토리 파일 하나인지 확인하고 적용한다.
+
+```bash
+terraform fmt
+terraform validate
+terraform plan
+terraform apply
+cat inventory.ini
+virsh -c qemu:///system net-dhcp-leases default
 ```
 
 ## 3. Ansible 접속 확인
 
 `terraform plan`에서 VM 교체가 없는지 검토하고 적용한다. `ansible.cfg`에 다음을 작성한다. 이후 `-i` 생략 시 이 파일을 사용한다.
 
-```ini
+```bash
+cat > ansible.cfg <<'EOF'
 [defaults]
 inventory = ./inventory.ini
 forks = 2
+EOF
 ```
 
 ```bash
@@ -122,6 +164,11 @@ ansible all --list-hosts
 ```bash
 read -rp '확인할 VM IPv4 > ' VM_IP
 ssh -i ~/.ssh/iac_lab "ubuntu@$VM_IP" 'cloud-init status --wait && hostname && sudo -n true'
+```
+
+```bash
+ansible all -m ansible.builtin.ping
+ansible loadbalancer --list-hosts
 ```
 
 ## 완료 기준

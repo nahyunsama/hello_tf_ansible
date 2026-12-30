@@ -2,6 +2,12 @@
 
 **목표** — 호스트의 공용 자원과 앞으로 Terraform이 소유할 자원을 구분하고, 부팅에 필요한 이미지와 SSH 공개키를 준비한다. 모든 명령은 Fedora에서 실행한다.
 
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다.
+
+```bash
+cd "${ROOT:?ROOT 설정 필요}"
+```
+
 ## 1. 연결과 이름 확인
 
 [README의 설치 후 점검](../../README.md#kvm-check)을 마친 다음 실행한다.
@@ -30,6 +36,16 @@ ssh-keygen -lf ~/.ssh/iac_lab.pub
 
 - `~/.ssh/iac_lab.pub`은 VM에 넣을 공개키다. `~/.ssh/iac_lab`은 호스트에만 두는 개인키다.
 - `ssh-add -l`에서 에이전트에 연결할 수 없다고 나오면 Bash에서 `eval "$(ssh-agent -s)"`를 실행한다. 이어 `ssh-add ~/.ssh/iac_lab`을 실행하고 등록된 키의 지문을 확인한다.
+
+암호 문구가 있는 키는 Ansible을 실행할 셸에 등록한다. 새 터미널에서도 목록을 확인한다.
+
+```bash
+ssh-add -l
+# 에이전트에 연결되지 않을 때만 다음 줄 실행
+eval "$(ssh-agent -s)"
+ssh-add ~/.ssh/iac_lab
+ssh-add -l
+```
 
 ## 3. 클라우드 이미지 한 번만 받기
 
@@ -64,13 +80,21 @@ qemu-img info "$img"
 )
 ```
 
+ISO 생성 도구 경로와 qemu:///system 연결을 확인한다.
+
+```bash
+cd "$ROOT"
+command -v genisoimage
+virsh -c qemu:///system uri
+```
+
 ## 완료 기준
 
 - [ ] `default` 네트워크와 풀이 모두 활성화되어 있고 VM 한 대를 위한 여유가 있다.
 - [ ] 전용 공개키와 검증한 이미지의 절대 경로를 찾을 수 있다.
 - [ ] 캐시의 원본과 풀에 만들 실습용 복사본 중 무엇이 `terraform destroy` 후에도 남을지 예측했다.
 
-현재 셸은 캐시 디렉터리에 있다. 다음에는 [T05](../05_Libvirt_VM/guideline.md) 폴더로 이동해 시작한다.
+다음에는 [T05](../05_Libvirt_VM/guideline.md) 폴더로 이동해 시작한다.
 
 ---
 

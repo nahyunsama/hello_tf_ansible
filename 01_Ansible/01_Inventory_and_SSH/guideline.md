@@ -2,9 +2,16 @@
 
 **목표** — 인벤토리의 별칭, 그룹, 실제 주소를 구분한다. Fedora는 제어 노드, Ubuntu VM은 관리 노드가 된다. VM에는 Python과 SSH가 필요하며 Ansible은 Fedora에서 실행한다.
 
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다.
+
+```bash
+mkdir -p "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/01_Ansible/01_Inventory_and_SSH/lab" &&
+cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/01_Ansible/01_Inventory_and_SSH/lab"
+```
+
 ## 작업 폴더
 
-이 가이드 옆에서 `mkdir -p lab && cd lab`을 실행한다. **A01부터 A06까지 이 `01_Inventory_and_SSH/lab/`을 공통 작업 폴더로 사용한다.** 이후 세션에는 가이드만 두고 인벤토리와 플레이북은 이곳에서 계속 고친다.
+**A01부터 A06까지 이 `01_Inventory_and_SSH/lab/`을 공통 작업 폴더로 사용한다.** 이후 세션에는 가이드만 두고 인벤토리와 플레이북은 이곳에서 계속 고친다.
 
 ## 직접 등록하기
 
@@ -22,6 +29,14 @@
    [web]
    web01 ansible_host=VM_IPV4 ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/iac_lab
    ```
+
+2번 파일을 직접 입력하는 대신 아래 명령으로 작성해도 된다. 재생성 시에도 새 IP로 반복한다.
+
+```bash
+printf '[web]\nweb01 ansible_host=%s ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/iac_lab\n' "${VM_IP:?주소 확인}" > inventory.ini
+cat inventory.ini
+ssh-add -l
+```
 
 3. 대상 범위부터 확인한 뒤 모듈을 실행한다.
 

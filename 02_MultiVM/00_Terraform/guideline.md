@@ -2,6 +2,12 @@
 
 **목표** — 한 번 작성한 VM 구성을 `web01`, `web02`에 적용한다. 두 번째 VM만 삭제하고 다시 추가해도 첫 번째 VM의 ID가 유지되어야 한다.
 
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+
+```bash
+cd "${ROOT:?ROOT 설정 필요}"
+```
+
 ## 1. 실습 공간 만들기
 
 [A06](../../01_Ansible/06_End_to_End/guideline.md)에서 단일 VM을 정리한다. [T04](../../00_Terraform/04_KVM_Preparation/guideline.md)의 이미지와 전용 키가 남아 있는지 확인한다. README가 있는 루트에서 다음을 실행한다.
@@ -21,13 +27,15 @@ virsh -c qemu:///system vol-list default
 
 [T05](../../00_Terraform/05_Libvirt_VM/guideline.md)의 공급자와 `qemu:///system` 연결을 유지한다. `locals.tf`에 아래 맵을 작성한다. 키는 Ansible 별칭이자 Terraform이 서버를 구별할 기준이다.
 
-```hcl
+```bash
+cat > locals.tf <<'EOF'
 locals {
   nodes = {
     web01 = { role = "web", vcpu = 1, memory_mib = 1024, disk_gib = 10 }
     web02 = { role = "web", vcpu = 1, memory_mib = 1024, disk_gib = 10 }
   }
 }
+EOF
 ```
 
 | 파일 | 직접 바꿀 부분 |
@@ -41,13 +49,21 @@ locals {
 
 [공급자의 IP 대기 옵션](https://github.com/dmacvicar/terraform-provider-libvirt#getting-domain-ip-addresses)을 참고해 NIC에 `wait_for_ip = { source = "lease", timeout = 180 }`을 추가한다. DHCP 임대를 받아도 SSH와 cloud-init은 아직 준비 중일 수 있다.
 
+T05 파일 두 개만 복사한다. 없으면 T05의 해당 작성 블록만 여기서 실행한다.
+
+```bash
+cp "$ROOT"/00_Terraform/05_Libvirt_VM/lab/{versions.tf,user-data.yaml.tftpl} .
+cat versions.tf user-data.yaml.tftpl
+```
+
 ### 파일별 예제
 
 [T05](../../00_Terraform/05_Libvirt_VM/guideline.md)의 `versions.tf`와 `user-data.yaml.tftpl`을 그대로 사용한다. 위의 `locals.tf`와 아래 네 파일을 같은 디렉터리에 둔다.
 
 `storage.tf`
 
-```hcl
+```bash
+cat > storage.tf <<'EOF'
 resource "libvirt_volume" "base" {
   name   = "mv-base.qcow2"
   pool   = "default"
@@ -66,11 +82,13 @@ resource "libvirt_volume" "root" {
     format = { type = "qcow2" }
   }
 }
+EOF
 ```
 
 `cloudinit.tf`
 
-```hcl
+```bash
+cat > cloudinit.tf <<'EOF'
 resource "libvirt_cloudinit_disk" "seed" {
   for_each = local.nodes
   name     = "mv-${each.key}-seed.iso"
@@ -89,11 +107,13 @@ resource "libvirt_volume" "seed" {
   pool     = "default"
   create   = { content = { url = libvirt_cloudinit_disk.seed[each.key].path } }
 }
+EOF
 ```
 
 `main.tf`
 
-```hcl
+```bash
+cat > main.tf <<'EOF'
 resource "libvirt_domain" "node" {
   for_each    = local.nodes
   name        = "mv-${each.key}"
@@ -127,12 +147,15 @@ resource "libvirt_domain" "node" {
     }]
   }
 }
+EOF
 ```
 
 `outputs.tf`
 
-```hcl
+```bash
+cat > outputs.tf <<'EOF'
 output "vm_names" { value = { for key, vm in libvirt_domain.node : key => vm.name } }
+EOF
 ```
 
 ## 3. 한 대씩 늘리고 줄이기
@@ -149,6 +172,34 @@ output "vm_names" { value = { for key, vm in libvirt_domain.node : key => vm.nam
 2. `virsh -c qemu:///system domuuid mv-web01`로 UUID를 기록한다. `web02`를 복원한 뒤 다시 계획한다. 추가 4개, 기존 리소스 변경·삭제 0개라면 적용한다.
 3. `web02`의 메모리만 1152로 바꿔 계획을 읽는다. 어느 주소가 변경 또는 교체 대상인가? 적용하지 않고 1024로 되돌린다.
 4. 아직 데이터가 없는 `web02`를 맵에서 빼고 계획을 확인한다. 해당 키의 리소스 4개만 제거되는 경우에 적용한다. 다시 두 대로 복원해 적용한다. 이 단계 이후에는 두 대를 유지한다.
+
+아래는 위 실험 전체의 명령이다. 각 apply의 계획이 설명과 다르면 no를 입력한다.
+
+```bash
+# 위 1~4번을 처음부터 실행할 때 사용한다. 두 노드가 모두 적힌 예제로 시작한다.
+sed -i '/web02 =/s/^/#/' locals.tf
+terraform init
+terraform fmt
+terraform validate
+terraform plan
+terraform apply
+first=$(virsh -c qemu:///system domuuid mv-web01)
+sed -i '/web02 *=/s/^ *# *//' locals.tf
+terraform fmt
+terraform plan
+terraform apply
+sed -i '/web02 *=/s/1024/1152/' locals.tf
+terraform plan
+sed -i '/web02 *=/s/1152/1024/; /web02 *=/s/^/#/' locals.tf
+terraform plan
+terraform apply
+sed -i '/web02 *=/s/^ *# *//' locals.tf
+terraform fmt
+terraform plan
+terraform apply
+test "$first" = "$(virsh -c qemu:///system domuuid mv-web01)" && echo 'web01 유지'
+terraform plan
+```
 
 ```bash
 terraform output vm_names

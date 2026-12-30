@@ -2,6 +2,14 @@
 
 **목표** — 페이지 문구는 즉시 반영하고 Nginx 설정이 달라졌을 때만 설정을 다시 읽게 한다. [A01의 작업 폴더](../01_Inventory_and_SSH/guideline.md)에서 A02의 `site.yml`을 확장한다.
 
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+
+```bash
+cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/01_Ansible/01_Inventory_and_SSH/lab"
+VM_IP=$(awk '/^web01 / {split($2,a,"="); print a[2]}' inventory.ini)
+echo "$VM_IP"
+```
+
 ## 1. 페이지를 템플릿으로 바꾸기
 
 - `group_vars/web.yml`에 `web_message: ready`와 `web_environment: local`을 정의한다.
@@ -23,26 +31,39 @@
    - `Reload nginx`는 `ansible.builtin.service`로 `nginx`의 `state: reloaded`를 수행한다.
 5. 서비스 시작 작업 다음, HTTP 검사 전에 `ansible.builtin.meta: flush_handlers`를 추가한다. 문법 검사에 실패하면 잘못된 설정이 디스크에 남을 수 있다. 템플릿을 고쳐 다시 배포하고 검사 통과 후에만 다시 읽는다.
 
+```bash
+ansible -i inventory.ini web01 -b -m ansible.builtin.command -a 'grep conf.d /etc/nginx/nginx.conf'
+mkdir -p templates group_vars
+cat > templates/lab.conf.j2 <<'EOF'
+add_header X-Lab-Environment "{{ web_environment }}" always;
+EOF
+```
+
 ### 전체 예제
 
 `group_vars/web.yml`
 
-```yaml
+```bash
+cat > group_vars/web.yml <<'EOF'
 web_message: ready
 web_environment: local
+EOF
 ```
 
 `templates/index.html.j2`
 
-```jinja2
+```bash
+cat > templates/index.html.j2 <<'EOF'
 {{ inventory_hostname }} {{ web_message }}
+EOF
 ```
 
 위의 헤더 한 줄은 `templates/lab.conf.j2`에 저장한다. A02의 플레이북은 아래 내용으로 교체한다.
 
 `site.yml`
 
-```yaml
+```bash
+cat > site.yml <<'EOF'
 - name: 웹 서버 구성
   hosts: web
   become: true
@@ -99,6 +120,7 @@ web_environment: local
         - name: 본문 비교
           ansible.builtin.assert:
             that: page.content | trim == (inventory_hostname ~ ' ' ~ web_message)
+EOF
 ```
 
 ## 3. 예상과 실제 비교하기
@@ -111,6 +133,21 @@ web_environment: local
 | `web_message`만 변경 | 본문이 바뀌고 핸들러는 실행되지 않는다. |
 | `web_environment`만 `dev`로 변경 | 문법 검사와 reload가 실행되고 헤더가 바뀐다. |
 | 그대로 재실행 | `changed=0`이고 핸들러가 실행되지 않는다. |
+
+명령행 변수는 해당 실행에만 유효하다. 마지막에는 두 변수를 모두 기본값으로 복원한다.
+
+```bash
+ansible-playbook -i inventory.ini site.yml --syntax-check
+ansible-playbook -i inventory.ini site.yml
+curl -fsSi "http://$VM_IP/"
+ansible-playbook -i inventory.ini site.yml -e web_message=preview
+curl -fsSi "http://$VM_IP/"
+ansible-playbook -i inventory.ini site.yml -e web_message=preview -e web_environment=dev
+curl -fsSi "http://$VM_IP/"
+ansible-playbook -i inventory.ini site.yml -e web_message=preview -e web_environment=dev
+ansible-playbook -i inventory.ini site.yml
+curl -fsSi "http://$VM_IP/"
+```
 
 **완료 기준** — 위 네 결과를 기록하고 기본값을 `ready`, `local`로 복원해 다시 적용한다. [핸들러 실행 시점](https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_handlers.html)을 설명할 수 있다.
 

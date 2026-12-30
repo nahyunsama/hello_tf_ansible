@@ -2,6 +2,14 @@
 
 **목표** — 팀원이 다른 호스트 그룹에도 같은 웹 서버 구성을 적용할 수 있게 정리한다. [A01의 작업 폴더](../01_Inventory_and_SSH/guideline.md)에서 A03까지 동작하던 파일을 옮긴다.
 
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+
+```bash
+cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/01_Ansible/01_Inventory_and_SSH/lab"
+VM_IP=$(awk '/^web01 / {split($2,a,"="); print a[2]}' inventory.ini)
+echo "$VM_IP"
+```
+
 ## 분리 전 기준선
 
 `ansible-playbook -i inventory.ini site.yml`의 결과와 `curl -fsSi "http://$VM_IP/"`의 본문 및 실습 헤더를 기록한다. 같은 작업이 두 곳에서 실행되지 않도록 옮긴 작업은 원본에서 뺀다.
@@ -30,26 +38,41 @@ lab/
 4. `uri`와 응답 검증은 play의 `post_tasks`로 분리한다. `uri`는 check 모드에서 건너뛸 수 있으므로 해당 조회와 그 결과를 사용하는 검증을 한 블록에 넣고 `when: not ansible_check_mode`를 지정한다.
 5. `nginx -t`와 reload도 실제 배포에서만 실행되게 한다. check 모드로는 새 설정을 실제로 읽었는지 확인할 수 없다.
 
+A03 파일을 교체하기 전에 실행한다. 기존 templates는 비교용으로 남겨 둔다.
+
+```bash
+ansible-playbook -i inventory.ini site.yml
+curl -fsSi "http://$VM_IP/"
+mkdir -p roles/web/{defaults,tasks,handlers,templates}
+cp templates/{index.html,lab.conf}.j2 roles/web/templates/
+ls roles/web/templates
+```
+
 ## 역할로 분리한 전체 예제
 
 A03의 두 템플릿은 내용 그대로 `roles/web/templates/`로 옮긴다. 아래처럼 `web_message`를 역할 기본값에만 두면 그룹에서 따로 지정하지 않은 경우 `ready`가 적용된다.
 
 `roles/web/defaults/main.yml`
 
-```yaml
+```bash
+cat > roles/web/defaults/main.yml <<'EOF'
 web_message: ready
 web_environment: lab
+EOF
 ```
 
 `group_vars/web.yml`
 
-```yaml
+```bash
+cat > group_vars/web.yml <<'EOF'
 web_environment: local
+EOF
 ```
 
 `roles/web/tasks/main.yml`
 
-```yaml
+```bash
+cat > roles/web/tasks/main.yml <<'EOF'
 - name: Ubuntu 확인
   ansible.builtin.assert:
     that: ansible_facts['distribution'] == 'Ubuntu'
@@ -79,11 +102,13 @@ web_environment: local
     enabled: true
 - name: HTTP 검사 전 설정 반영
   ansible.builtin.meta: flush_handlers
+EOF
 ```
 
 `roles/web/handlers/main.yml`
 
-```yaml
+```bash
+cat > roles/web/handlers/main.yml <<'EOF'
 - name: Validate nginx
   ansible.builtin.command: /usr/sbin/nginx -t
   changed_when: false
@@ -93,11 +118,13 @@ web_environment: local
     name: nginx
     state: reloaded
   when: not ansible_check_mode
+EOF
 ```
 
 `site.yml`
 
-```yaml
+```bash
+cat > site.yml <<'EOF'
 - name: 웹 서버 구성
   hosts: web
   become: true
@@ -115,6 +142,7 @@ web_environment: local
         - name: 본문 비교
           ansible.builtin.assert:
             that: page.content | trim == (inventory_hostname ~ ' ' ~ web_message)
+EOF
 ```
 
 ## 검증
