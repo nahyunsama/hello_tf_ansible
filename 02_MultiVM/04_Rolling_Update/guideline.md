@@ -29,6 +29,44 @@ any_errors_fatal: true
 - `post_tasks`의 HTTP 검사가 실제 응답 본문과 배포하려는 값을 비교하는지 확인한다. 실패를 무시하는 옵션은 사용하지 않는다.
 - `group_vars/web.yml`의 `web_message`를 `v2`로 바꾼다. 먼저 검증 실패를 연습하기 위해 web01의 사후 검사에만 일시적으로 틀린 기대값을 넣는다. 예를 들어 `when: inventory_hostname == 'web01'` 조건으로 항상 실패하는 `ansible.builtin.fail` 작업을 검증 끝에 추가한다.
 
+### 실패 실험용 전체 플레이북
+
+아래 예제에서 정상 배포로 전환할 때는 `web01에서 중단 연습` 작업만 제거한다. 실패하더라도 web01에 이미 배포한 v2는 그대로 남는다.
+
+`site.yml`
+
+```yaml
+- name: 웹 서버 구성
+  hosts: web
+  become: true
+  serial: 1
+  order: sorted
+  any_errors_fatal: true
+  roles: [web]
+  post_tasks:
+    - name: 실제 배포 결과 확인
+      when: not ansible_check_mode
+      block:
+        - name: 게스트의 HTTP 응답 읽기
+          ansible.builtin.uri:
+            url: http://127.0.0.1/
+            status_code: 200
+            return_content: true
+          register: page
+        - name: 본문 비교
+          ansible.builtin.assert:
+            that: page.content | trim == (inventory_hostname ~ ' ' ~ web_message)
+    - name: web01에서 중단 연습
+      ansible.builtin.fail:
+        msg: 다음 서버 배포 중단 확인
+      when: inventory_hostname == 'web01' and not ansible_check_mode
+
+- name: 프록시 구성
+  hosts: loadbalancer
+  become: true
+  roles: [loadbalancer]
+```
+
 ```bash
 ansible-playbook site.yml --limit web --list-hosts
 ansible-playbook site.yml --limit web --syntax-check

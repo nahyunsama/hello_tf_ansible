@@ -23,6 +23,84 @@
    - `Reload nginx`는 `ansible.builtin.service`로 `nginx`의 `state: reloaded`를 수행한다.
 5. 서비스 시작 작업 다음, HTTP 검사 전에 `ansible.builtin.meta: flush_handlers`를 추가한다. 문법 검사에 실패하면 잘못된 설정이 디스크에 남을 수 있다. 템플릿을 고쳐 다시 배포하고 검사 통과 후에만 다시 읽는다.
 
+### 전체 예제
+
+`group_vars/web.yml`
+
+```yaml
+web_message: ready
+web_environment: local
+```
+
+`templates/index.html.j2`
+
+```jinja2
+{{ inventory_hostname }} {{ web_message }}
+```
+
+위의 헤더 한 줄은 `templates/lab.conf.j2`에 저장한다. A02의 플레이북은 아래 내용으로 교체한다.
+
+`site.yml`
+
+```yaml
+- name: 웹 서버 구성
+  hosts: web
+  become: true
+  tasks:
+    - name: Ubuntu 확인
+      ansible.builtin.assert:
+        that: ansible_facts['distribution'] == 'Ubuntu'
+    - name: Nginx 설치
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+    - name: 시작 페이지 쓰기
+      ansible.builtin.template:
+        src: index.html.j2
+        dest: /var/www/html/index.html
+        owner: root
+        group: root
+        mode: "0644"
+    - name: 환경 헤더 설정
+      ansible.builtin.template:
+        src: lab.conf.j2
+        dest: /etc/nginx/conf.d/lab.conf
+        mode: "0644"
+      notify: [Validate nginx, Reload nginx]
+    - name: 부팅 시 자동 시작 및 실행 유지
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+    - name: HTTP 검사 전 설정 반영
+      ansible.builtin.meta: flush_handlers
+  handlers:
+    - name: Validate nginx
+      ansible.builtin.command: /usr/sbin/nginx -t
+      changed_when: false
+      when: not ansible_check_mode
+    - name: Reload nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
+      when: not ansible_check_mode
+  post_tasks:
+    - name: 실제 배포 결과 확인
+      when: not ansible_check_mode
+      block:
+        - name: 게스트의 HTTP 응답 읽기
+          ansible.builtin.uri:
+            url: http://127.0.0.1/
+            status_code: 200
+            return_content: true
+          register: page
+        - name: 본문 비교
+          ansible.builtin.assert:
+            that: page.content | trim == (inventory_hostname ~ ' ' ~ web_message)
+```
+
 ## 3. 예상과 실제 비교하기
 
 매번 `ansible-playbook -i inventory.ini site.yml --limit web01`을 실행하고 `curl -fsSi "http://$VM_IP/"`로 응답을 본다.

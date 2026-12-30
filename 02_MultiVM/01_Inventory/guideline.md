@@ -4,7 +4,7 @@
 
 ## 1. 별칭과 IPv4 연결하기
 
-`outputs.tf`에 [libvirt 0.9.9 주소 데이터 소스](https://github.com/dmacvicar/terraform-provider-libvirt/blob/v0.9.9/docs/data-sources/domain_interface_addresses.md)를 추가한다. 아래는 주소를 읽는 부분이다. 출력과 인벤토리 연결은 직접 구현한다.
+`outputs.tf`에 [libvirt 0.9.9 주소 데이터 소스](https://github.com/dmacvicar/terraform-provider-libvirt/blob/v0.9.9/docs/data-sources/domain_interface_addresses.md)를 추가한다. 아래는 주소를 읽는 부분이다. 아래 2절의 예제를 사용하면 주소 계산과 출력은 `inventory.tf`에 함께 정의된다. 같은 이름의 블록을 두 번 선언하지 않는다.
 
 ```hcl
 data "libvirt_domain_interface_addresses" "node" {
@@ -36,6 +36,64 @@ web02 ansible_host=192.168.122.22
 
 [loadbalancer]
 web01
+
+[all:vars]
+ansible_user=ubuntu
+ansible_ssh_private_key_file=~/.ssh/iac_lab
+```
+
+### 인벤토리 생성 예제
+
+기존 `required_providers` 안에 `local = { source = "hashicorp/local", version = "~> 2.5" }`을 추가한다. 아래 코드는 앞에서 선언한 데이터 소스를 참조한다.
+
+`inventory.tf`
+
+```hcl
+locals {
+  ips = {
+    for key, node in data.libvirt_domain_interface_addresses.node :
+    key => try(one([for a in flatten(node.interfaces[*].addrs) : a.addr if a.type == "ipv4"]), null)
+  }
+}
+
+output "ips" { value = local.ips }
+
+resource "local_file" "inventory" {
+  filename        = "${path.module}/inventory.ini"
+  file_permission = "0600"
+  content = templatefile("${path.module}/inventory.ini.tftpl", {
+    nodes = local.nodes
+    ips   = local.ips
+  })
+  lifecycle {
+    precondition {
+      condition     = length(distinct(compact(values(local.ips)))) == length(local.nodes)
+      error_message = "각 VM에 서로 다른 IPv4가 하나씩 필요합니다."
+    }
+  }
+}
+```
+
+`inventory.ini.tftpl`
+
+```ini
+[web]
+%{ for key, node in nodes ~}
+%{ if node.role == "web" ~}
+${key} ansible_host=${coalesce(ips[key], "INVALID")}
+%{ endif ~}
+%{ endfor ~}
+
+[loadbalancer]
+%{ if contains(values(nodes)[*].role, "loadbalancer") ~}
+%{ for key, node in nodes ~}
+%{ if node.role == "loadbalancer" ~}
+${key} ansible_host=${coalesce(ips[key], "INVALID")}
+%{ endif ~}
+%{ endfor ~}
+%{ else ~}
+web01
+%{ endif ~}
 
 [all:vars]
 ansible_user=ubuntu

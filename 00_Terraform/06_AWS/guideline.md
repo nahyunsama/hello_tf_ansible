@@ -33,6 +33,50 @@ aws configure list
 3. 허용된 AMI, 인스턴스 유형, 서브넷, 보안 그룹, 필수 태그를 입력으로 받는 `aws_instance` 한 대를 설계한다. 출력에는 인스턴스 ID와 사설 IP를 둔다. A04 역할을 그대로 쓰려면 Ubuntu, Python 3, 패키지 저장소 접근, 권한 상승 방법을 확인한다.
 4. `terraform init`, `terraform fmt`, `terraform validate`, `terraform plan` 순으로 실행한다. 실제 대상 계정과 리전, 추가·수정·삭제 수를 적는다. 별도 NAT 게이트웨이, 공인 IP, 예상하지 않은 볼륨이나 공유 자원 변경이 없는지 확인한다.
 
+### 기존 네트워크에 연결하는 예제
+
+`versions.tf`에 회사 표준 백엔드와 공급자 요구 사항을 설정한 뒤 아래 파일을 추가한다. 공급자 설정은 한 번만 선언한다. 입력은 승인된 실행 환경에서 전달한다. 이 예제는 AMI에 접속 수단이 준비되어 있다고 가정한다. 별도 키 페어나 인스턴스 프로파일이 필요하면 계획 전에 회사 설정을 반영한다.
+
+`main.tf`
+
+```hcl
+variable "account_id" { type = string }
+variable "region" { type = string }
+variable "ami_id" { type = string }
+variable "instance_type" { type = string }
+variable "subnet_id" { type = string }
+variable "security_group_id" { type = string }
+variable "tags" { type = map(string) }
+
+provider "aws" {
+  region              = var.region
+  allowed_account_ids = [var.account_id]
+}
+
+data "aws_caller_identity" "current" {}
+data "aws_subnet" "lab" { id = var.subnet_id }
+data "aws_security_group" "lab" { id = var.security_group_id }
+
+resource "aws_instance" "web" {
+  ami                         = var.ami_id
+  instance_type               = var.instance_type
+  subnet_id                   = data.aws_subnet.lab.id
+  vpc_security_group_ids      = [data.aws_security_group.lab.id]
+  associate_public_ip_address = false
+  tags                        = var.tags
+  lifecycle {
+    precondition {
+      condition     = data.aws_subnet.lab.vpc_id == data.aws_security_group.lab.vpc_id
+      error_message = "서브넷과 보안 그룹의 VPC를 확인하세요."
+    }
+  }
+}
+
+output "account_id" { value = data.aws_caller_identity.current.account_id }
+output "instance_id" { value = aws_instance.web.id }
+output "private_ip" { value = aws_instance.web.private_ip }
+```
+
 **여기까지가 계획 실습이다.** 실습 권한이 조회로 한정된 경우에는 허용된 조회까지만 수행한다. 접속 방식, 비용 한도, 삭제 권한이 불분명하면 생성 전에 회사 담당자와 확인한다.
 
 ## 3. 자원 생성이 허용된 경우

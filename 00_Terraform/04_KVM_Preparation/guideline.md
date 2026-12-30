@@ -48,6 +48,22 @@ qemu-img info "$img"
 
 해당 이미지 줄에 `OK`가 출력되고 형식이 `qcow2`인지 확인한다. 실패하면 다운로드와 체크섬 목록이 같은 릴리스인지 다시 확인하고 문제가 해결될 때까지 이미지를 사용하지 않는다. `virtual size`와 실제 `disk size`의 차이도 적는다.
 
+## 준비 상태를 한 번에 확인하기
+
+다음 명령을 Bash에서 실행한다. 실패하면 출력된 항목을 위 절차에서 다시 확인한다. 이미지의 무결성은 앞 단계에서 별도로 검증한다.
+
+```bash
+(
+  set -e
+  for path in /dev/kvm ~/.ssh/iac_lab.pub ~/.cache/iac-lab/ubuntu-24.04-server-cloudimg-amd64.img; do
+    test -r "$path" || { echo "읽기 실패 $path"; exit 1; }
+  done
+  virsh -c qemu:///system net-list --name | grep -Fx default
+  virsh -c qemu:///system pool-list --name | grep -Fx default
+  echo "장치와 파일 접근, 네트워크와 풀 활성화 확인 완료"
+)
+```
+
 ## 완료 기준
 
 - [ ] `default` 네트워크와 풀이 모두 활성화되어 있고 VM 한 대를 위한 여유가 있다.

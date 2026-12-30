@@ -17,6 +17,35 @@ lab/
         └── outputs.tf
 ```
 
+## 파일별 예제
+
+[T01의 세 파일](../01_HCL/guideline.md#파일별-예제)을 `modules/node/` 안에 둔다. 아래 두 파일은 루트에 둔다. 루트에서 전달한 값이 자식 변수의 기본값보다 우선한다.
+
+`main.tf`
+
+```hcl
+locals {
+  nodes = { web01 = 1536, web02 = 1024 }
+}
+
+module "node" {
+  source     = "./modules/node"
+  for_each   = local.nodes
+  name       = each.key
+  memory_mib = each.value
+}
+```
+
+`outputs.tf`
+
+```hcl
+output "specs" {
+  value = { for key, node in module.node : key => node.spec }
+}
+```
+
+## 키와 값에 따른 계획 비교
+
 1. 자식 모듈 `node`는 `name`과 `memory_mib`를 입력받는다. T01에서 만든 `terraform_data.spec`과 검증 규칙을 재사용한다. 출력 이름은 `spec`으로 한다.
 2. 루트의 `locals`에 `nodes = { web01 = 1536, web02 = 1024 }`를 둔다. `module "node"`의 `source`는 `"./modules/node"`, `for_each`는 `local.nodes`로 지정한다. `each.key`와 `each.value`를 어떤 입력에 넘길지 결정한다.
 3. `outputs.tf`에 두 모듈의 결과를 하나의 맵으로 모은다. 힌트는 `{ for key, node in module.node : key => node.spec }`이다.

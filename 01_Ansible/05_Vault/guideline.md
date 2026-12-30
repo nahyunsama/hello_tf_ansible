@@ -15,6 +15,24 @@ ansible-vault create vars/practice.yml
 
 `vault-check.yml`을 직접 작성한다. 아래 규칙을 지키면 VM이나 웹 서버에 연습용 값이 남지 않는다.
 
+`vault-check.yml`
+
+```yaml
+- name: 암호화된 연습용 값 검증
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - vars/practice.yml
+  tasks:
+    - name: 값 존재 여부와 최소 길이 확인
+      ansible.builtin.assert:
+        that:
+          - practice_token is defined
+          - practice_token | length >= 8
+      no_log: true
+```
+
 1. `hosts: localhost`, `connection: local`, `gather_facts: false`를 사용한다. `vars_files`에 `vars/practice.yml`을 추가한다.
 2. `ansible.builtin.assert`로 `practice_token is defined`와 `practice_token | length >= 8`을 검사한다. 해당 task에 `no_log: true`를 지정한다. 값이 담긴 변수를 출력하는 debug 작업은 만들지 않는다.
 3. 두 명령을 비교한다. 미리 Vault 암호를 설정하지 않은 환경에서는 첫 명령이 복호화 단계에서 실패한다.

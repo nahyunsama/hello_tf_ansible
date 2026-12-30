@@ -35,6 +35,15 @@
 
 `ping`은 SSH 접속과 원격 Python 모듈 실행을 검사한다. 마지막 명령의 `-b`는 권한 상승을 뜻한다. `command`는 단순 조회도 기본적으로 변경으로 보고할 수 있다.
 
+## 별칭과 실제 호스트 비교
+
+```bash
+ansible-inventory -i inventory.ini --graph
+ansible -i inventory.ini web01 -m ansible.builtin.command -a hostname
+```
+
+첫 명령에서 `web` 아래에 있는 `web01`은 Ansible이 대상을 선택할 때 쓰는 이름이다. 두 번째 명령의 출력인 `lab-web01`은 cloud-init이 게스트에 설정한 이름이다.
+
 ## 완료 기준과 문제 해결
 
 - [ ] `web` 그룹에 `web01` 한 대만 있다. 결과에서 `pong`, Ubuntu, 권한 상승 후 `root`를 확인했다.

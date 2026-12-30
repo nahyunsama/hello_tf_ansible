@@ -33,7 +33,7 @@ ansible all -m ansible.builtin.ping
 | `roles/loadbalancer/templates/proxy.conf.j2` | 웹 그룹의 실제 주소로 upstream 목록을 생성하고 8080번에서 수신 |
 | `roles/loadbalancer/handlers/main.yml` | `nginx -t` 성공 후 reload. [A03](../../01_Ansible/03_Templates_and_Handlers/guideline.md)처럼 검사와 reload 순서를 유지한다. |
 
-템플릿 경로는 `/etc/nginx/conf.d/mv-proxy.conf`로 정한다. 아래 힌트로 upstream만 먼저 작성한 후 같은 파일에 `server` 블록을 직접 추가한다.
+템플릿 경로는 `/etc/nginx/conf.d/mv-proxy.conf`로 정한다. 아래 힌트로 upstream만 먼저 작성한 후 아래 프록시 역할 예제의 `server` 블록을 같은 파일에 추가한다.
 
 ```jinja2
 upstream mv_web {
@@ -47,6 +47,71 @@ upstream mv_web {
 - 장애 실험을 위해 `proxy_connect_timeout 2s;`, `proxy_next_upstream error timeout;`, `proxy_next_upstream_tries 2;`를 설정한다. 이 실습은 GET 요청만 사용한다.
 - 기존 웹 역할의 80번 사이트와 설정 파일은 유지한다. `web` 그룹에만 정의된 값을 프록시 역할이 직접 참조하지 않게 한다.
 - [Nginx upstream 설정](https://nginx.org/en/docs/http/ngx_http_upstream_module.html)과 [요청 재시도 조건](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream)에서 실패 횟수와 대기 시간의 의미를 확인한다.
+
+### 프록시 역할 예제
+
+앞에서 작성한 upstream 블록 바로 아래에 다음 내용을 붙인다.
+
+`roles/loadbalancer/templates/proxy.conf.j2`
+
+```nginx
+server {
+    listen 8080;
+    location / {
+        proxy_pass http://mv_web;
+        proxy_connect_timeout 2s;
+        proxy_next_upstream error timeout;
+        proxy_next_upstream_tries 2;
+    }
+}
+```
+
+`roles/loadbalancer/tasks/main.yml`
+
+```yaml
+- name: Nginx 설치
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+- name: 부팅 시 자동 시작 및 실행 유지
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true
+- name: 프록시 설정 배포
+  ansible.builtin.template:
+    src: proxy.conf.j2
+    dest: /etc/nginx/conf.d/mv-proxy.conf
+    mode: "0644"
+  notify: [Validate proxy, Reload proxy]
+```
+
+`roles/loadbalancer/handlers/main.yml`
+
+```yaml
+- name: Validate proxy
+  ansible.builtin.command: /usr/sbin/nginx -t
+  changed_when: false
+  when: not ansible_check_mode
+- name: Reload proxy
+  ansible.builtin.service:
+    name: nginx
+    state: reloaded
+  when: not ansible_check_mode
+```
+
+아래 play를 기존 웹 play와 같은 깊이로 파일 끝에 추가한다.
+
+`site.yml`
+
+```yaml
+- name: 프록시 구성
+  hosts: loadbalancer
+  become: true
+  roles: [loadbalancer]
+```
 
 ## 3. 한 주소에서 응답 모으기
 

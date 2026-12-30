@@ -41,6 +41,100 @@ locals {
 
 [공급자의 IP 대기 옵션](https://github.com/dmacvicar/terraform-provider-libvirt#getting-domain-ip-addresses)을 참고해 NIC에 `wait_for_ip = { source = "lease", timeout = 180 }`을 추가한다. DHCP 임대를 받아도 SSH와 cloud-init은 아직 준비 중일 수 있다.
 
+### 파일별 예제
+
+[T05](../../00_Terraform/05_Libvirt_VM/guideline.md)의 `versions.tf`와 `user-data.yaml.tftpl`을 그대로 사용한다. 위의 `locals.tf`와 아래 네 파일을 같은 디렉터리에 둔다.
+
+`storage.tf`
+
+```hcl
+resource "libvirt_volume" "base" {
+  name   = "mv-base.qcow2"
+  pool   = "default"
+  target = { format = { type = "qcow2" } }
+  create = { content = { url = pathexpand("~/.cache/iac-lab/ubuntu-24.04-server-cloudimg-amd64.img") } }
+}
+
+resource "libvirt_volume" "root" {
+  for_each = local.nodes
+  name     = "mv-${each.key}-root.qcow2"
+  pool     = "default"
+  capacity = each.value.disk_gib * 1024 * 1024 * 1024
+  target   = { format = { type = "qcow2" } }
+  backing_store = {
+    path   = libvirt_volume.base.path
+    format = { type = "qcow2" }
+  }
+}
+```
+
+`cloudinit.tf`
+
+```hcl
+resource "libvirt_cloudinit_disk" "seed" {
+  for_each = local.nodes
+  name     = "mv-${each.key}-seed.iso"
+  meta_data = yamlencode({
+    instance-id    = "mv-${each.key}"
+    local-hostname = "mv-${each.key}"
+  })
+  user_data = templatefile("${path.module}/user-data.yaml.tftpl", {
+    public_key = trimspace(file(pathexpand("~/.ssh/iac_lab.pub")))
+  })
+}
+
+resource "libvirt_volume" "seed" {
+  for_each = local.nodes
+  name     = "mv-${each.key}-seed.iso"
+  pool     = "default"
+  create   = { content = { url = libvirt_cloudinit_disk.seed[each.key].path } }
+}
+```
+
+`main.tf`
+
+```hcl
+resource "libvirt_domain" "node" {
+  for_each    = local.nodes
+  name        = "mv-${each.key}"
+  type        = "kvm"
+  running     = true
+  vcpu        = each.value.vcpu
+  memory      = each.value.memory_mib
+  memory_unit = "MiB"
+  os          = { type = "hvm", type_arch = "x86_64", type_machine = "q35" }
+  features    = { acpi = true }
+  devices = {
+    disks = [
+      {
+        device = "disk"
+        driver = { name = "qemu", type = "qcow2" }
+        source = { volume = { pool = libvirt_volume.root[each.key].pool, volume = libvirt_volume.root[each.key].name } }
+        target = { bus = "virtio", dev = "vda" }
+      },
+      {
+        device = "cdrom"
+        driver = { name = "qemu", type = "raw" }
+        source = { volume = { pool = libvirt_volume.seed[each.key].pool, volume = libvirt_volume.seed[each.key].name } }
+        target = { bus = "sata", dev = "sda" }
+      }
+    ]
+    interfaces = [{
+      type        = "network"
+      wait_for_ip = { source = "lease", timeout = 180 }
+      model       = { type = "virtio" }
+      source      = { network = { network = "default" } }
+    }]
+  }
+}
+```
+
+`outputs.tf`
+
+```hcl
+output "vm_names" { value = { for key, vm in libvirt_domain.node : key => vm.name } }
+```
+
 ## 3. 한 대씩 늘리고 줄이기
 
 1. 먼저 `web02` 한 줄을 주석 처리한다. 아래 명령으로 **공유 원본 1개와 노드 전용 리소스 4개**가 계획되는지 확인한다. 검토 후 `terraform apply`를 실행한다.

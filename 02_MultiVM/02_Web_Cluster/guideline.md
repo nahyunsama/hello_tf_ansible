@@ -9,6 +9,37 @@
 3. `group_vars/web.yml`에 `web_message: v1`, `web_environment: multivm`을 정의한다. `roles/web/templates/index.html.j2`의 본문은 `{{ inventory_hostname }} {{ web_message }}` 한 줄로 한다.
 4. 각 호스트의 `post_tasks`에서 `ansible.builtin.uri`로 `http://127.0.0.1/`을 조회한다. HTTP 200과 해당 호스트의 별칭 및 버전이 맞는지 `assert`로 확인한다.
 
+`group_vars/web.yml`
+
+```yaml
+web_message: v1
+web_environment: multivm
+```
+
+`site.yml`
+
+```yaml
+- name: 웹 서버 구성
+  hosts: web
+  become: true
+  roles: [web]
+  post_tasks:
+    - name: 실제 배포 결과 확인
+      when: not ansible_check_mode
+      block:
+        - name: 게스트의 HTTP 응답 읽기
+          ansible.builtin.uri:
+            url: http://127.0.0.1/
+            status_code: 200
+            return_content: true
+          register: page
+        - name: 본문 비교
+          ansible.builtin.assert:
+            that: page.content | trim == (inventory_hostname ~ ' ' ~ web_message)
+```
+
+각 VM에서 자기 주소로 요청하므로 web02가 web01의 본문을 반환하면 web02의 검증이 실패한다.
+
 ## 2. 두 대에 배포하고 비교하기
 
 ```bash

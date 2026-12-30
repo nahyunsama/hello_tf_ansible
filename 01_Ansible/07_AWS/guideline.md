@@ -10,6 +10,13 @@
 - 기존 VPN 또는 승인된 제어 노드에서 SSH가 가능한 구성을 기준으로 한다. 회사가 SSM 전용 연결을 사용한다면 해당 방식에 필요한 연결 플러그인, 권한, 회사 실행 환경을 먼저 확인한다. SSH 포트를 임의로 열지 않는다.
 - Ubuntu가 아닌 AMI에서는 A02의 배포판 검사와 `apt`, Nginx 경로를 다시 설계해야 한다. 먼저 facts로 호환성을 판별한다.
 
+SSH 에이전트에 승인된 키가 등록된 Ubuntu 환경의 `inventory-aws.ini` 예제다. 아래 문서용 주소를 T06의 `terraform output -raw private_ip` 결과로 교체하고 사용자도 확인한다.
+
+```ini
+[web]
+aws_web01 ansible_host=192.0.2.10 ansible_user=ubuntu
+```
+
 ```bash
 ansible-inventory -i inventory-aws.ini --graph
 ansible -i inventory-aws.ini web --list-hosts

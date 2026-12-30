@@ -17,6 +17,45 @@
 
 모듈 인자는 `ansible-doc ansible.builtin.apt`처럼 찾아본다. 첫 설치 때 패키지 잠금이 걸리면 `cloud-init status --wait`와 패키지 업데이트 진행 상태를 확인하고 끝난 뒤 다시 시도한다.
 
+`site.yml`
+
+```yaml
+- name: 웹 서버 구성
+  hosts: web
+  become: true
+  tasks:
+    - name: Ubuntu 확인
+      ansible.builtin.assert:
+        that: ansible_facts['distribution'] == 'Ubuntu'
+    - name: Nginx 설치
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+    - name: 시작 페이지 쓰기
+      ansible.builtin.copy:
+        content: "lab-web01 ready\n"
+        dest: /var/www/html/index.html
+        owner: root
+        group: root
+        mode: "0644"
+    - name: 부팅 시 자동 시작 및 실행 유지
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+    - name: 게스트의 HTTP 응답 읽기
+      ansible.builtin.uri:
+        url: http://127.0.0.1/
+        status_code: 200
+        return_content: true
+      register: page
+    - name: 본문 비교
+      ansible.builtin.assert:
+        that: page.content | trim == 'lab-web01 ready'
+```
+
 ## 적용과 재실행
 
 ```bash

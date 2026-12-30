@@ -32,6 +32,16 @@ T에서 `terraform plan`, A에서 `ansible-playbook -i inventory.ini site.yml --
 3. A에서 새 주소와 호스트 키를 확인하고 [A01](../01_Inventory_and_SSH/guideline.md)의 접속 절차를 반복한다. `VM_IP`와 `inventory.ini`를 갱신한다. `cloud-init status --wait` 완료 후 `ping`까지 확인한다.
 4. A에서 `ansible-playbook -i inventory.ini site.yml --limit web01`을 두 번 실행한다. 첫 실행의 변경 건수와 두 번째 결과를 비교한다. `curl -fsSi "http://$VM_IP/"`의 본문과 실습 헤더를 기준선과 대조한다.
 
+### 재구축 후 응답 자동 비교
+
+A 터미널에서 A04 기본값으로 복구했을 때의 검사 예제다. 첫 줄은 본문을, 두 번째 줄은 헤더를 검사한다. 둘 다 일치하면 성공 문구가 나온다.
+
+```bash
+curl -fsS "http://${VM_IP:?주소를 설정한다}/" | grep -Fx 'web01 ready' &&
+curl -fsSI "http://$VM_IP/" | tr -d '\r' | grep -Fix 'X-Lab-Environment: local' &&
+echo '재구축 검증 성공'
+```
+
 ## 4. 실습 종료
 
 T에서 다시 삭제 계획을 살피고 `terraform destroy`를 실행한다. 아래 세 가지를 확인한다.

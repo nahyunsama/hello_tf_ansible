@@ -33,6 +33,35 @@ ansible-doc ansible.builtin.copy
 3. `ansible-playbook -i 'localhost,' hello.yml`을 두 번 실행한다. 각 실행 마지막의 `PLAY RECAP`에서 `changed`를 비교한다.
 4. `hello.txt`를 손으로 수정한다. 다시 실행하면 어느 내용이 남는지 예측하고 확인한다.
 
+## 파일 복구 실험
+
+첫 두 번의 실행이 끝난 후 `lab/`에서 다음을 실행한다. 차이에는 수동으로 적은 줄이 삭제되고 인사말이 복원되는 과정이 보인다.
+
+```bash
+printf 'manual edit\n' > hello.txt
+ansible-playbook -i 'localhost,' hello.yml --diff
+cat hello.txt
+ansible-playbook -i 'localhost,' hello.yml
+```
+
+## 연습 파일 정리
+
+`cleanup.yml`
+
+```yaml
+- name: 실습 파일 정리
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: 인사말 파일 삭제
+      ansible.builtin.file:
+        path: "{{ playbook_dir }}/hello.txt"
+        state: absent
+```
+
+`ansible-playbook -i 'localhost,' cleanup.yml`을 두 번 실행한다. 두 번째에는 파일이 이미 없으므로 `changed=0`이다.
+
 ## 완료 기준 및 정리
 
 - [ ] 처음에는 `changed=1`, 변경 없는 두 번째는 `changed=0`, 수동 수정 후에는 다시 `changed=1`이다.

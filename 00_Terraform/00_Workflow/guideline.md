@@ -16,6 +16,8 @@ output "message" {
 }
 ```
 
+저장소에 포함된 [lab/main.tf](lab/main.tf)를 그대로 사용해도 된다. 이미 실습한 폴더라면 먼저 초기화 후 `terraform state list`로 기존 주소를 확인한다. 빈 state에서 시작하면 첫 계획은 `1 to add`, 같은 코드로 적용한 직후에는 `No changes`가 예상된다.
+
 1. 아래 명령을 한 줄씩 실행한다. `init`은 작업 폴더를 초기화하고 `fmt`는 서식을 정리한다. `validate`가 성공한 뒤 계획에서 `+`가 붙은 리소스와 아직 모르는 값(`known after apply`)을 찾는다.
 
    ```bash

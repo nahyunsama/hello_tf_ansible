@@ -30,6 +30,93 @@ lab/
 4. `uri`와 응답 검증은 play의 `post_tasks`로 분리한다. `uri`는 check 모드에서 건너뛸 수 있으므로 해당 조회와 그 결과를 사용하는 검증을 한 블록에 넣고 `when: not ansible_check_mode`를 지정한다.
 5. `nginx -t`와 reload도 실제 배포에서만 실행되게 한다. check 모드로는 새 설정을 실제로 읽었는지 확인할 수 없다.
 
+## 역할로 분리한 전체 예제
+
+A03의 두 템플릿은 내용 그대로 `roles/web/templates/`로 옮긴다. 아래처럼 `web_message`를 역할 기본값에만 두면 그룹에서 따로 지정하지 않은 경우 `ready`가 적용된다.
+
+`roles/web/defaults/main.yml`
+
+```yaml
+web_message: ready
+web_environment: lab
+```
+
+`group_vars/web.yml`
+
+```yaml
+web_environment: local
+```
+
+`roles/web/tasks/main.yml`
+
+```yaml
+- name: Ubuntu 확인
+  ansible.builtin.assert:
+    that: ansible_facts['distribution'] == 'Ubuntu'
+- name: Nginx 설치
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+- name: 시작 페이지 쓰기
+  ansible.builtin.template:
+    src: index.html.j2
+    dest: /var/www/html/index.html
+    owner: root
+    group: root
+    mode: "0644"
+- name: 환경 헤더 설정
+  ansible.builtin.template:
+    src: lab.conf.j2
+    dest: /etc/nginx/conf.d/lab.conf
+    mode: "0644"
+  notify: [Validate nginx, Reload nginx]
+- name: 부팅 시 자동 시작 및 실행 유지
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true
+- name: HTTP 검사 전 설정 반영
+  ansible.builtin.meta: flush_handlers
+```
+
+`roles/web/handlers/main.yml`
+
+```yaml
+- name: Validate nginx
+  ansible.builtin.command: /usr/sbin/nginx -t
+  changed_when: false
+  when: not ansible_check_mode
+- name: Reload nginx
+  ansible.builtin.service:
+    name: nginx
+    state: reloaded
+  when: not ansible_check_mode
+```
+
+`site.yml`
+
+```yaml
+- name: 웹 서버 구성
+  hosts: web
+  become: true
+  roles: [web]
+  post_tasks:
+    - name: 실제 배포 결과 확인
+      when: not ansible_check_mode
+      block:
+        - name: 게스트의 HTTP 응답 읽기
+          ansible.builtin.uri:
+            url: http://127.0.0.1/
+            status_code: 200
+            return_content: true
+          register: page
+        - name: 본문 비교
+          ansible.builtin.assert:
+            that: page.content | trim == (inventory_hostname ~ ' ' ~ web_message)
+```
+
 ## 검증
 
 ```bash

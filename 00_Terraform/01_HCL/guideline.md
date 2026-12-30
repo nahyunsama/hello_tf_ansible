@@ -12,6 +12,58 @@
 | `main.tf` | `locals`에서 이름 앞에 `lab-`을 붙이고 MiB를 GiB로 환산한다. 사양 객체를 `terraform_data.spec`의 `input`으로 넘긴다. |
 | `outputs.tf` | `spec`이라는 출력으로 리소스의 `output`을 노출한다. |
 
+## 파일별 예제
+
+`variables.tf`
+
+```hcl
+variable "name" {
+  type    = string
+  default = "web01"
+}
+
+variable "memory_mib" {
+  type    = number
+  default = 1536
+  validation {
+    condition     = var.memory_mib >= 1024 && var.memory_mib <= 2048
+    error_message = "메모리는 1024~2048 MiB 범위여야 합니다."
+  }
+}
+
+variable "tags" {
+  type    = map(string)
+  default = { env = "local" }
+}
+```
+
+`main.tf`
+
+```hcl
+locals {
+  spec = {
+    name       = "lab-${var.name}"
+    memory_mib = var.memory_mib
+    memory_gib = var.memory_mib / 1024
+    tags       = merge(var.tags, { managed_by = "terraform" })
+  }
+}
+
+resource "terraform_data" "spec" {
+  input = local.spec
+}
+```
+
+`outputs.tf`
+
+```hcl
+output "spec" { value = terraform_data.spec.output }
+```
+
+## 입력에 따른 변화 확인
+
+기본값으로 계산한 `local.spec.memory_gib`는 1.5다. 다음 실험의 `-var`는 해당 명령에만 적용되며 파일의 기본값은 그대로 남는다.
+
 1. `memory_mib` 선언 안에 `validation`을 두고 이 실습에서 허용할 범위를 1024~2048로 제한한다. 조건에는 `var.memory_mib`, `>=`, `&&`, `<=`를 쓴다. 오류 문구에 단위도 적는다.
 2. `terraform init` 후 `terraform console`에서 아래 식을 하나씩 평가한다. 끝나면 `exit`로 나온다.
 

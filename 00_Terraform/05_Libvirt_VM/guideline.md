@@ -57,6 +57,93 @@ ssh_authorized_keys:
 - `devices.interfaces`에 NIC 하나를 둔다. `type = "network"`, `model = { type = "virtio" }`, `source = { network = { network = "default" } }`로 지정한다.
 - `outputs.tf`에 `vm_name`을 선언하고 `libvirt_domain.web.name`을 출력한다. IP는 첫 부팅 후 DHCP에서 조회한다.
 
+### 파일별 예제
+
+`storage.tf`
+
+```hcl
+resource "libvirt_volume" "base" {
+  name   = "lab-web01-base.qcow2"
+  pool   = "default"
+  target = { format = { type = "qcow2" } }
+  create = { content = { url = pathexpand("~/.cache/iac-lab/ubuntu-24.04-server-cloudimg-amd64.img") } }
+}
+
+resource "libvirt_volume" "root" {
+  name     = "lab-web01-root.qcow2"
+  pool     = "default"
+  capacity = 12 * 1024 * 1024 * 1024
+  target   = { format = { type = "qcow2" } }
+  backing_store = {
+    path   = libvirt_volume.base.path
+    format = { type = "qcow2" }
+  }
+}
+```
+
+`cloudinit.tf`
+
+```hcl
+resource "libvirt_cloudinit_disk" "seed" {
+  name = "lab-web01-seed.iso"
+  meta_data = yamlencode({
+    instance-id    = "lab-web01"
+    local-hostname = "lab-web01"
+  })
+  user_data = templatefile("${path.module}/user-data.yaml.tftpl", {
+    public_key = trimspace(file(pathexpand("~/.ssh/iac_lab.pub")))
+  })
+}
+
+resource "libvirt_volume" "seed" {
+  name   = "lab-web01-seed.iso"
+  pool   = "default"
+  create = { content = { url = libvirt_cloudinit_disk.seed.path } }
+}
+```
+
+`main.tf`
+
+```hcl
+resource "libvirt_domain" "web" {
+  name        = "lab-web01"
+  type        = "kvm"
+  running     = true
+  vcpu        = 1
+  memory      = 1536
+  memory_unit = "MiB"
+  os          = { type = "hvm", type_arch = "x86_64", type_machine = "q35" }
+  features    = { acpi = true }
+  devices = {
+    disks = [
+      {
+        device = "disk"
+        driver = { name = "qemu", type = "qcow2" }
+        source = { volume = { pool = libvirt_volume.root.pool, volume = libvirt_volume.root.name } }
+        target = { bus = "virtio", dev = "vda" }
+      },
+      {
+        device = "cdrom"
+        driver = { name = "qemu", type = "raw" }
+        source = { volume = { pool = libvirt_volume.seed.pool, volume = libvirt_volume.seed.name } }
+        target = { bus = "sata", dev = "sda" }
+      }
+    ]
+    interfaces = [{
+      type   = "network"
+      model  = { type = "virtio" }
+      source = { network = { network = "default" } }
+    }]
+  }
+}
+```
+
+`outputs.tf`
+
+```hcl
+output "vm_name" { value = libvirt_domain.web.name }
+```
+
 ## 4. 적용과 인수 확인
 
 ```bash

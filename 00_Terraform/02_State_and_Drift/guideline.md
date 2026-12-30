@@ -6,6 +6,30 @@
 
 새 `lab/`에 들어간다. 인터넷을 통해 [hashicorp/local 공급자](https://registry.terraform.io/providers/hashicorp/local/latest/docs/resources/file)를 처음 내려받는다. 이 실습에서만 쓸 `notice.txt`가 없는지 확인한다. 같은 이름의 기존 파일은 덮어쓸 수 있다.
 
+## 파일별 예제
+
+`versions.tf`
+
+```hcl
+terraform {
+  required_providers {
+    local = {
+      source  = "hashicorp/local"
+      version = "~> 2.5"
+    }
+  }
+}
+```
+
+`main.tf`
+
+```hcl
+resource "local_file" "notice" {
+  filename = "${path.module}/notice.txt"
+  content  = "managed\n"
+}
+```
+
 ## 변경을 한 번에 하나씩 관찰하기
 
 1. `versions.tf`의 `terraform` 블록에 `required_providers`를 두고 `local`의 `source`를 `hashicorp/local`, `version`을 `~> 2.5`로 지정한다.

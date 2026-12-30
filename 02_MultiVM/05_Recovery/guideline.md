@@ -25,11 +25,33 @@ sample_multivm_responses | sort | uniq -c
 
 ## 2. web02를 새 디스크로 교체하기
 
+### 교체 결과 자동 확인
+
+2단계에서 web02를 제거하기 전에 같은 Bash 세션에 두 UUID를 저장한다.
+
+```bash
+before1=$(virsh -c qemu:///system domuuid mv-web01)
+before2=$(virsh -c qemu:///system domuuid mv-web02)
+```
+
 1. `virsh -c qemu:///system domuuid mv-web01`과 `virsh -c qemu:///system domuuid mv-web02`로 UUID를 기록한다.
 2. M00처럼 `local.nodes`에서 `web02`만 뺀다. `terraform plan`에서 해당 키의 네 리소스와 생성 인벤토리만 영향을 받는지 확인한다. 공유 원본, web01, 전용 lb01이 삭제 대상이면 중단한다.
 3. 검토 후 `terraform apply`를 실행한다. `ansible-playbook site.yml --limit loadbalancer`로 프록시의 upstream도 갱신한다. 이제 web01만 응답해야 한다.
 4. 원래 키를 복원하고 다시 계획·적용한다. [M01](../01_Inventory/guideline.md)처럼 새 주소, VM 신원, SSH 호스트 키와 cloud-init 완료를 확인한다. 이전 IP가 재사용됐다면 [A01](../../01_Ansible/01_Inventory_and_SSH/guideline.md)의 호스트 키 갱신 절차를 따른다.
 5. `ansible-playbook site.yml`을 실행한다. 웹 서버 배포 후 프록시 설정이 갱신된다. web01의 UUID는 유지되고 web02의 UUID는 바뀌었는지, 두 서버가 다시 v2를 제공하는지 확인한다.
+
+복원과 재배포가 끝난 뒤 실행한다. web01의 UUID는 같고 web02의 UUID만 달라야 한다.
+
+```bash
+(
+  set -e
+  after1=$(virsh -c qemu:///system domuuid mv-web01)
+  after2=$(virsh -c qemu:///system domuuid mv-web02)
+  test "${before1:?기존 UUID 필요}" = "$after1"
+  test "${before2:?기존 UUID 필요}" != "$after2"
+  echo 'web01 유지 및 web02 교체 확인'
+)
+```
 
 ## 3. 전체 환경 재현
 
