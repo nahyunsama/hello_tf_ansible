@@ -2,7 +2,7 @@
 
 **목표** — 패키지, 서비스, 파일을 각각 적절한 모듈로 관리한다. [A01](../01_Inventory_and_SSH/guideline.md)의 `lab/`에서 작업한다. 대상은 `web` 그룹의 Ubuntu VM 한 대다.
 
-[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. 파일명 아래의 코드 전문을 편집기에 붙여 넣고 저장한다. Bash 블록은 터미널에서 실행한다.
 
 ```bash
 cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/01_Ansible/01_Inventory_and_SSH/lab"
@@ -27,8 +27,7 @@ echo "$VM_IP"
 
 `site.yml`
 
-```bash
-cat > site.yml <<'EOF'
+```yaml
 - name: 웹 서버 구성
   hosts: web
   become: true
@@ -63,7 +62,6 @@ cat > site.yml <<'EOF'
     - name: 본문 비교
       ansible.builtin.assert:
         that: page.content | trim == 'lab-web01 ready'
-EOF
 ```
 
 ## 적용과 재실행

@@ -2,7 +2,7 @@
 
 **목표** — 노트북에서는 한 주소로 요청을 보내고, 응답에는 `web01`과 `web02`가 모두 나타나게 한다. 작업 위치는 [M00](../00_Terraform/guideline.md)의 `02_MultiVM/lab/`이다.
 
-[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. 파일명 아래의 코드 전문을 편집기에 붙여 넣고 저장한다. Bash 블록은 터미널에서 실행한다.
 
 ```bash
 cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/02_MultiVM/00_Terraform/lab"
@@ -12,15 +12,23 @@ cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/02_MultiVM/00_Terraf
 
 **두 대로 진행**하면 M01에서 지정한 대로 web01이 80번에서 정적 페이지를, 8080번에서 프록시를 제공한다. 추가 자원 없이 2단계로 간다.
 
-**세 대로 진행**하려면 `free -h`, `vmstat 1 5`, `df -h /var/lib/libvirt/images`를 확인한다. 가용 메모리가 빠듯하거나 계속 스왑이 발생하면 두 대를 유지한다. 여유가 있으면 프록시를 처음 배포하기 전에 `local.nodes`에 아래 항목을 추가한다.
+**세 대로 진행**하려면 `free -h`, `vmstat 1 5`, `df -h /var/lib/libvirt/images`를 확인한다. 가용 메모리가 빠듯하거나 계속 스왑이 발생하면 두 대를 유지한다. 여유가 있으면 프록시를 처음 배포하기 전에 `local.nodes`에 lb01을 추가한다. 세 대 구성의 파일 전문은 다음과 같다.
+
+`locals.tf`
 
 ```hcl
-lb01 = { role = "loadbalancer", vcpu = 1, memory_mib = 1024, disk_gib = 10 }
+locals {
+  nodes = {
+    web01 = { role = "web", vcpu = 1, memory_mib = 1024, disk_gib = 10 }
+    web02 = { role = "web", vcpu = 1, memory_mib = 1024, disk_gib = 10 }
+    lb01 = { role = "loadbalancer", vcpu = 1, memory_mib = 1024, disk_gib = 10 }
+  }
+}
 ```
 
 `terraform plan`에서 기존 웹 VM을 유지하고 lb01 전용 자원과 인벤토리만 바뀌는지 확인한 뒤 적용한다. [M01](../01_Inventory/guideline.md)의 SSH 및 cloud-init 확인을 새 VM에 반복한다. 이미 web01에 프록시를 배포했다면 그룹에서 빠져도 예전 설정이 남는다. 이 경우 구성을 바꾸기 전에 기존 프록시 설정 파일만 제거하고 Nginx 문법 검사와 reload를 마친다.
 
-세 대를 선택하고 위 한 줄을 locals.tf에 추가한 경우에만 실행한다.
+세 대를 선택하고 위 내용을 locals.tf에 저장한 경우에만 실행한다.
 
 ```bash
 terraform fmt
@@ -54,22 +62,14 @@ ansible all -m ansible.builtin.ping
 | `roles/loadbalancer/templates/proxy.conf.j2` | 웹 그룹의 실제 주소로 upstream 목록을 생성하고 8080번에서 수신 |
 | `roles/loadbalancer/handlers/main.yml` | `nginx -t` 성공 후 reload. [A03](../../01_Ansible/03_Templates_and_Handlers/guideline.md)처럼 검사와 reload 순서를 유지한다. |
 
-템플릿 경로는 `/etc/nginx/conf.d/mv-proxy.conf`로 정한다. 아래 힌트로 upstream만 먼저 작성한 후 아래 프록시 역할 예제의 `server` 블록을 같은 파일에 추가한다.
-
-```jinja2
-upstream mv_web {
-{% for node in groups['web'] | sort %}
-    server {{ hostvars[node].ansible_host }}:80 max_fails=1 fail_timeout=5s;
-{% endfor %}
-}
-```
+템플릿 경로는 `/etc/nginx/conf.d/mv-proxy.conf`로 정한다. 아래 템플릿 전문에 upstream과 server 블록이 모두 들어 있다.
 
 - `server` 블록에 `listen 8080;`을 선언하고 `location /` 안에서 `proxy_pass http://mv_web;`을 사용한다. 백엔드 포트는 80이다. 프록시 자신에게 요청이 되돌아가지 않는지 확인한다.
 - 장애 실험을 위해 `proxy_connect_timeout 2s;`, `proxy_next_upstream error timeout;`, `proxy_next_upstream_tries 2;`를 설정한다. 이 실습은 GET 요청만 사용한다.
 - 기존 웹 역할의 80번 사이트와 설정 파일은 유지한다. `web` 그룹에만 정의된 값을 프록시 역할이 직접 참조하지 않게 한다.
 - [Nginx upstream 설정](https://nginx.org/en/docs/http/ngx_http_upstream_module.html)과 [요청 재시도 조건](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream)에서 실패 횟수와 대기 시간의 의미를 확인한다.
 
-기존 site.yml에는 web play 하나만 있어야 한다. 아래 추가 명령은 한 번만 실행한다.
+기존 site.yml에는 web play 하나만 있어야 한다. 아래 전체 예제에는 두 play가 모두 포함된다.
 
 ```bash
 mkdir -p roles/loadbalancer/{templates,tasks,handlers}
@@ -82,8 +82,7 @@ grep -n 'hosts:' site.yml
 
 `roles/loadbalancer/templates/proxy.conf.j2`
 
-```bash
-cat > roles/loadbalancer/templates/proxy.conf.j2 <<'EOF'
+```jinja2
 server {
     listen 8080;
     location / {
@@ -93,13 +92,11 @@ server {
         proxy_next_upstream_tries 2;
     }
 }
-EOF
 ```
 
 `roles/loadbalancer/tasks/main.yml`
 
-```bash
-cat > roles/loadbalancer/tasks/main.yml <<'EOF'
+```yaml
 - name: Nginx 설치
   ansible.builtin.apt:
     name: nginx
@@ -117,13 +114,11 @@ cat > roles/loadbalancer/tasks/main.yml <<'EOF'
     dest: /etc/nginx/conf.d/mv-proxy.conf
     mode: "0644"
   notify: [Validate proxy, Reload proxy]
-EOF
 ```
 
 `roles/loadbalancer/handlers/main.yml`
 
-```bash
-cat > roles/loadbalancer/handlers/main.yml <<'EOF'
+```yaml
 - name: Validate proxy
   ansible.builtin.command: /usr/sbin/nginx -t
   changed_when: false
@@ -133,20 +128,35 @@ cat > roles/loadbalancer/handlers/main.yml <<'EOF'
     name: nginx
     state: reloaded
   when: not ansible_check_mode
-EOF
 ```
 
-아래 play를 기존 웹 play와 같은 깊이로 파일 끝에 추가한다.
+웹과 프록시를 순서대로 배포하는 파일 전문이다. 기존 내용을 아래 코드로 교체한다.
 
 `site.yml`
 
-```bash
-cat >> site.yml <<'EOF'
+```yaml
+- name: 웹 서버 구성
+  hosts: web
+  become: true
+  roles: [web]
+  post_tasks:
+    - name: 실제 배포 결과 확인
+      when: not ansible_check_mode
+      block:
+        - name: 게스트의 HTTP 응답 읽기
+          ansible.builtin.uri:
+            url: http://127.0.0.1/
+            status_code: 200
+            return_content: true
+          register: page
+        - name: 본문 비교
+          ansible.builtin.assert:
+            that: page.content | trim == (inventory_hostname ~ ' ' ~ web_message)
+
 - name: 프록시 구성
   hosts: loadbalancer
   become: true
   roles: [loadbalancer]
-EOF
 ```
 
 ## 3. 한 주소에서 응답 모으기

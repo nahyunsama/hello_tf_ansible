@@ -2,7 +2,7 @@
 
 **목표** — 한 번의 플레이북 실행으로 두 대에 Nginx를 설치한다. 응답 본문만 보고도 어떤 서버가 어떤 버전을 제공하는지 구별한다. [M00](../00_Terraform/guideline.md)의 `02_MultiVM/lab/`에서 작업한다.
 
-[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. 파일명 아래의 코드 전문을 편집기에 붙여 넣고 저장한다. Bash 블록은 터미널에서 실행한다.
 
 ```bash
 cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/02_MultiVM/00_Terraform/lab"
@@ -25,17 +25,14 @@ ls roles/web/templates
 
 `group_vars/web.yml`
 
-```bash
-cat > group_vars/web.yml <<'EOF'
+```yaml
 web_message: v1
 web_environment: multivm
-EOF
 ```
 
 `site.yml`
 
-```bash
-cat > site.yml <<'EOF'
+```yaml
 - name: 웹 서버 구성
   hosts: web
   become: true
@@ -53,7 +50,6 @@ cat > site.yml <<'EOF'
         - name: 본문 비교
           ansible.builtin.assert:
             that: page.content | trim == (inventory_hostname ~ ' ' ~ web_message)
-EOF
 ```
 
 각 VM에서 자기 주소로 요청하므로 web02가 web01의 본문을 반환하면 web02의 검증이 실패한다.
@@ -85,12 +81,25 @@ curl -fsS "http://$WEB2/"
 
 web02.yml이 없는 첫 실습 기준이다. 마지막에는 빈 변수 맵을 저장한다.
 
+`host_vars/web02.yml`
+
+```yaml
+web_message: preview
+```
+
 ```bash
-echo 'web_message: preview' > host_vars/web02.yml
 ansible-playbook site.yml --limit web02
 curl -fsS "http://$WEB1/"
 curl -fsS "http://$WEB2/"
-echo '{}' > host_vars/web02.yml
+```
+
+`host_vars/web02.yml`
+
+```yaml
+{}
+```
+
+```bash
 ansible-playbook site.yml --limit web
 curl -fsS "http://$WEB2/"
 ```

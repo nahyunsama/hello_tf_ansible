@@ -30,10 +30,9 @@ cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/01_Ansible/01_Invent
    web01 ansible_host=VM_IPV4 ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/iac_lab
    ```
 
-2번 파일을 직접 입력하는 대신 아래 명령으로 작성해도 된다. 재생성 시에도 새 IP로 반복한다.
+저장한 주소와 등록된 키를 확인한다. VM 재생성 시에는 편집기에서 주소를 갱신한다.
 
 ```bash
-printf '[web]\nweb01 ansible_host=%s ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/iac_lab\n' "${VM_IP:?주소 확인}" > inventory.ini
 cat inventory.ini
 ssh-add -l
 ```

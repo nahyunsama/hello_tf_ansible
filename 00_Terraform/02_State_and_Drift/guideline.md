@@ -2,7 +2,7 @@
 
 **목표** — 코드가 기대하는 내용, 디스크에 있는 파일, Terraform이 마지막으로 기억한 상태를 구분한다. 외부에서 발생한 차이를 드리프트라고 한다.
 
-[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. 파일명 아래의 코드 전문을 편집기에 붙여 넣고 저장한다. Bash 블록은 터미널에서 실행한다.
 
 ```bash
 mkdir -p "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/00_Terraform/02_State_and_Drift/lab" &&
@@ -17,8 +17,7 @@ cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/00_Terraform/02_Stat
 
 `versions.tf`
 
-```bash
-cat > versions.tf <<'EOF'
+```hcl
 terraform {
   required_providers {
     local = {
@@ -27,18 +26,15 @@ terraform {
     }
   }
 }
-EOF
 ```
 
 `main.tf`
 
-```bash
-cat > main.tf <<'EOF'
+```hcl
 resource "local_file" "notice" {
   filename = "${path.module}/notice.txt"
   content  = "managed\n"
 }
-EOF
 ```
 
 ## 변경을 한 번에 하나씩 관찰하기
@@ -50,7 +46,7 @@ EOF
 | 실험 | 실행 | 관찰할 것 |
 | --- | --- | --- |
 | 기준선 | `cat notice.txt`, `terraform state show local_file.notice` | 내용과 리소스 주소 |
-| 수동 수정 | `printf 'manual\n' > notice.txt`, `terraform plan` | 공급자가 파일을 새로 만들겠다고 하는지, 수정하겠다고 하는지 |
+| 수동 수정 | 편집기에서 notice.txt를 manual 한 줄로 변경, `terraform plan` | 공급자가 파일을 새로 만들겠다고 하는지, 수정하겠다고 하는지 |
 | 복구 | `terraform apply`, `cat notice.txt` | 어떤 값이 남았는지 |
 | 코드 변경 | HCL의 내용을 `"version 2\n"`로 수정 후 `terraform plan` | 이전 계획과 기호가 같은지 |
 | 재확인 | `terraform apply`, `terraform plan` | 변경이 0건인지 |
@@ -67,11 +63,32 @@ terraform validate
 terraform apply
 cat notice.txt
 terraform state show local_file.notice
-printf 'manual\n' > notice.txt
+```
+
+편집기에서 다음 내용으로 저장한다.
+
+`notice.txt`
+
+```text
+manual
+```
+
+```bash
 terraform plan
 terraform apply
 cat notice.txt
-sed -i 's/managed/version 2/' main.tf
+```
+
+`main.tf`
+
+```hcl
+resource "local_file" "notice" {
+  filename = "${path.module}/notice.txt"
+  content  = "version 2\n"
+}
+```
+
+```bash
 terraform plan
 terraform apply
 cat notice.txt

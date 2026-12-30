@@ -2,7 +2,7 @@
 
 **목표** — 한 번 작성한 VM 구성을 `web01`, `web02`에 적용한다. 두 번째 VM만 삭제하고 다시 추가해도 첫 번째 VM의 ID가 유지되어야 한다.
 
-[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. 파일명 아래의 코드 전문을 편집기에 붙여 넣고 저장한다. Bash 블록은 터미널에서 실행한다.
 
 ```bash
 cd "${ROOT:?ROOT 설정 필요}"
@@ -27,15 +27,15 @@ virsh -c qemu:///system vol-list default
 
 [T05](../../00_Terraform/05_Libvirt_VM/guideline.md)의 공급자와 `qemu:///system` 연결을 유지한다. `locals.tf`에 아래 맵을 작성한다. 키는 Ansible 별칭이자 Terraform이 서버를 구별할 기준이다.
 
-```bash
-cat > locals.tf <<'EOF'
+`locals.tf`
+
+```hcl
 locals {
   nodes = {
     web01 = { role = "web", vcpu = 1, memory_mib = 1024, disk_gib = 10 }
     web02 = { role = "web", vcpu = 1, memory_mib = 1024, disk_gib = 10 }
   }
 }
-EOF
 ```
 
 | 파일 | 직접 바꿀 부분 |
@@ -49,7 +49,7 @@ EOF
 
 [공급자의 IP 대기 옵션](https://github.com/dmacvicar/terraform-provider-libvirt#getting-domain-ip-addresses)을 참고해 NIC에 `wait_for_ip = { source = "lease", timeout = 180 }`을 추가한다. DHCP 임대를 받아도 SSH와 cloud-init은 아직 준비 중일 수 있다.
 
-T05 파일 두 개만 복사한다. 없으면 T05의 해당 작성 블록만 여기서 실행한다.
+T05 파일 두 개만 복사한다. 없으면 T05의 해당 파일 전문을 이 폴더에 저장한다.
 
 ```bash
 cp "$ROOT"/00_Terraform/05_Libvirt_VM/lab/{versions.tf,user-data.yaml.tftpl} .
@@ -62,8 +62,7 @@ cat versions.tf user-data.yaml.tftpl
 
 `storage.tf`
 
-```bash
-cat > storage.tf <<'EOF'
+```hcl
 resource "libvirt_volume" "base" {
   name   = "mv-base.qcow2"
   pool   = "default"
@@ -82,13 +81,11 @@ resource "libvirt_volume" "root" {
     format = { type = "qcow2" }
   }
 }
-EOF
 ```
 
 `cloudinit.tf`
 
-```bash
-cat > cloudinit.tf <<'EOF'
+```hcl
 resource "libvirt_cloudinit_disk" "seed" {
   for_each = local.nodes
   name     = "mv-${each.key}-seed.iso"
@@ -107,13 +104,11 @@ resource "libvirt_volume" "seed" {
   pool     = "default"
   create   = { content = { url = libvirt_cloudinit_disk.seed[each.key].path } }
 }
-EOF
 ```
 
 `main.tf`
 
-```bash
-cat > main.tf <<'EOF'
+```hcl
 resource "libvirt_domain" "node" {
   for_each    = local.nodes
   name        = "mv-${each.key}"
@@ -147,15 +142,12 @@ resource "libvirt_domain" "node" {
     }]
   }
 }
-EOF
 ```
 
 `outputs.tf`
 
-```bash
-cat > outputs.tf <<'EOF'
+```hcl
 output "vm_names" { value = { for key, vm in libvirt_domain.node : key => vm.name } }
-EOF
 ```
 
 ## 3. 한 대씩 늘리고 줄이기
@@ -177,23 +169,88 @@ EOF
 
 ```bash
 # 위 1~4번을 처음부터 실행할 때 사용한다. 두 노드가 모두 적힌 예제로 시작한다.
-sed -i '/web02 =/s/^/#/' locals.tf
+```
+
+`locals.tf`
+
+```hcl
+locals {
+  nodes = {
+    web01 = { role = "web", vcpu = 1, memory_mib = 1024, disk_gib = 10 }
+    # web02 = { role = "web", vcpu = 1, memory_mib = 1024, disk_gib = 10 }
+  }
+}
+```
+
+```bash
 terraform init
 terraform fmt
 terraform validate
 terraform plan
 terraform apply
 first=$(virsh -c qemu:///system domuuid mv-web01)
-sed -i '/web02 *=/s/^ *# *//' locals.tf
+```
+
+`locals.tf`
+
+```hcl
+locals {
+  nodes = {
+    web01 = { role = "web", vcpu = 1, memory_mib = 1024, disk_gib = 10 }
+    web02 = { role = "web", vcpu = 1, memory_mib = 1024, disk_gib = 10 }
+  }
+}
+```
+
+```bash
 terraform fmt
 terraform plan
 terraform apply
-sed -i '/web02 *=/s/1024/1152/' locals.tf
+```
+
+`locals.tf`
+
+```hcl
+locals {
+  nodes = {
+    web01 = { role = "web", vcpu = 1, memory_mib = 1024, disk_gib = 10 }
+    web02 = { role = "web", vcpu = 1, memory_mib = 1152, disk_gib = 10 }
+  }
+}
+```
+
+```bash
 terraform plan
-sed -i '/web02 *=/s/1152/1024/; /web02 *=/s/^/#/' locals.tf
+```
+
+`locals.tf`
+
+```hcl
+locals {
+  nodes = {
+    web01 = { role = "web", vcpu = 1, memory_mib = 1024, disk_gib = 10 }
+    # web02 = { role = "web", vcpu = 1, memory_mib = 1024, disk_gib = 10 }
+  }
+}
+```
+
+```bash
 terraform plan
 terraform apply
-sed -i '/web02 *=/s/^ *# *//' locals.tf
+```
+
+`locals.tf`
+
+```hcl
+locals {
+  nodes = {
+    web01 = { role = "web", vcpu = 1, memory_mib = 1024, disk_gib = 10 }
+    web02 = { role = "web", vcpu = 1, memory_mib = 1024, disk_gib = 10 }
+  }
+}
+```
+
+```bash
 terraform fmt
 terraform plan
 terraform apply

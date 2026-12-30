@@ -58,7 +58,18 @@ A 터미널에서 3~4번을 실행한다. SSH 경고가 나오면 A01의 신원 
 ```bash
 read -rp '새 VM IPv4 > ' VM_IP
 ssh -i ~/.ssh/iac_lab "ubuntu@$VM_IP" 'cloud-init status --wait && hostname'
-printf '[web]\nweb01 ansible_host=%s ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/iac_lab\n' "${VM_IP:?주소 확인}" > inventory.ini
+```
+
+편집기에서 VM_IPV4를 방금 확인한 새 주소로 바꿔 저장한다.
+
+`inventory.ini`
+
+```ini
+[web]
+web01 ansible_host=VM_IPV4 ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/iac_lab
+```
+
+```bash
 ansible -i inventory.ini web -m ansible.builtin.ping
 ansible-playbook -i inventory.ini site.yml --limit web01
 ansible-playbook -i inventory.ini site.yml --limit web01

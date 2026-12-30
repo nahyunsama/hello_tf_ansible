@@ -2,7 +2,7 @@
 
 **목표** — 여러 대의 구성을 VM을 띄우지 않고 연습한다. 이름을 키로 삼아 한 항목만 교체했을 때 다른 항목이 유지되는지 확인한다.
 
-[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. 파일명 아래의 코드 전문을 편집기에 붙여 넣고 저장한다. Bash 블록은 터미널에서 실행한다.
 
 ```bash
 mkdir -p "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/00_Terraform/03_Modules/lab" &&
@@ -26,7 +26,7 @@ lab/
 
 ## 파일별 예제
 
-T01을 마친 뒤 실행한다. 파일이 없으면 T01 가이드의 세 파일 작성 블록부터 실행한다.
+T01을 마친 뒤 실행한다. 파일이 없으면 T01 가이드의 예제 세 개를 각각 저장한다.
 
 ```bash
 mkdir -p modules/node
@@ -38,8 +38,7 @@ ls modules/node
 
 `main.tf`
 
-```bash
-cat > main.tf <<'EOF'
+```hcl
 locals {
   nodes = { web01 = 1536, web02 = 1024 }
 }
@@ -50,17 +49,14 @@ module "node" {
   name       = each.key
   memory_mib = each.value
 }
-EOF
 ```
 
 `outputs.tf`
 
-```bash
-cat > outputs.tf <<'EOF'
+```hcl
 output "specs" {
   value = { for key, node in module.node : key => node.spec }
 }
-EOF
 ```
 
 ## 키와 값에 따른 계획 비교
@@ -81,11 +77,62 @@ terraform plan
 terraform apply
 terraform state list
 terraform output specs
-sed -i 's/web02/web03/' main.tf
+```
+
+`main.tf`
+
+```hcl
+locals {
+  nodes = { web01 = 1536, web03 = 1024 }
+}
+
+module "node" {
+  source     = "./modules/node"
+  for_each   = local.nodes
+  name       = each.key
+  memory_mib = each.value
+}
+```
+
+```bash
 terraform plan
-sed -i 's/web03/web02/; s/web02 *= *1024/web02 = 1536/' main.tf
+```
+
+`main.tf`
+
+```hcl
+locals {
+  nodes = { web01 = 1536, web02 = 1536 }
+}
+
+module "node" {
+  source     = "./modules/node"
+  for_each   = local.nodes
+  name       = each.key
+  memory_mib = each.value
+}
+```
+
+```bash
 terraform plan
-sed -i 's/web02 *= *1536/web02 = 1024/' main.tf
+```
+
+`main.tf`
+
+```hcl
+locals {
+  nodes = { web01 = 1536, web02 = 1024 }
+}
+
+module "node" {
+  source     = "./modules/node"
+  for_each   = local.nodes
+  name       = each.key
+  memory_mib = each.value
+}
+```
+
+```bash
 terraform fmt
 terraform plan
 terraform destroy

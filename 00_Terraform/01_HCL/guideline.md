@@ -2,7 +2,7 @@
 
 **목표** — 사용자 입력(`variable`), 계산한 값(`locals`), 밖으로 보여 줄 값(`output`)을 나눈다. 이 세션에서는 사양만 계산한다.
 
-[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. 파일명 아래의 코드 전문을 편집기에 붙여 넣고 저장한다. Bash 블록은 터미널에서 실행한다.
 
 ```bash
 mkdir -p "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/00_Terraform/01_HCL/lab" &&
@@ -23,8 +23,7 @@ cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/00_Terraform/01_HCL/
 
 `variables.tf`
 
-```bash
-cat > variables.tf <<'EOF'
+```hcl
 variable "name" {
   type    = string
   default = "web01"
@@ -43,13 +42,11 @@ variable "tags" {
   type    = map(string)
   default = { env = "local" }
 }
-EOF
 ```
 
 `main.tf`
 
-```bash
-cat > main.tf <<'EOF'
+```hcl
 locals {
   spec = {
     name       = "lab-${var.name}"
@@ -62,15 +59,12 @@ locals {
 resource "terraform_data" "spec" {
   input = local.spec
 }
-EOF
 ```
 
 `outputs.tf`
 
-```bash
-cat > outputs.tf <<'EOF'
+```hcl
 output "spec" { value = terraform_data.spec.output }
-EOF
 ```
 
 ## 입력에 따른 변화 확인

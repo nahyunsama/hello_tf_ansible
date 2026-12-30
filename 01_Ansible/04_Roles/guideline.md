@@ -2,7 +2,7 @@
 
 **목표** — 팀원이 다른 호스트 그룹에도 같은 웹 서버 구성을 적용할 수 있게 정리한다. [A01의 작업 폴더](../01_Inventory_and_SSH/guideline.md)에서 A03까지 동작하던 파일을 옮긴다.
 
-[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. 파일명 아래의 코드 전문을 편집기에 붙여 넣고 저장한다. Bash 블록은 터미널에서 실행한다.
 
 ```bash
 cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/01_Ansible/01_Inventory_and_SSH/lab"
@@ -54,25 +54,20 @@ A03의 두 템플릿은 내용 그대로 `roles/web/templates/`로 옮긴다. �
 
 `roles/web/defaults/main.yml`
 
-```bash
-cat > roles/web/defaults/main.yml <<'EOF'
+```yaml
 web_message: ready
 web_environment: lab
-EOF
 ```
 
 `group_vars/web.yml`
 
-```bash
-cat > group_vars/web.yml <<'EOF'
+```yaml
 web_environment: local
-EOF
 ```
 
 `roles/web/tasks/main.yml`
 
-```bash
-cat > roles/web/tasks/main.yml <<'EOF'
+```yaml
 - name: Ubuntu 확인
   ansible.builtin.assert:
     that: ansible_facts['distribution'] == 'Ubuntu'
@@ -102,13 +97,11 @@ cat > roles/web/tasks/main.yml <<'EOF'
     enabled: true
 - name: HTTP 검사 전 설정 반영
   ansible.builtin.meta: flush_handlers
-EOF
 ```
 
 `roles/web/handlers/main.yml`
 
-```bash
-cat > roles/web/handlers/main.yml <<'EOF'
+```yaml
 - name: Validate nginx
   ansible.builtin.command: /usr/sbin/nginx -t
   changed_when: false
@@ -118,13 +111,11 @@ cat > roles/web/handlers/main.yml <<'EOF'
     name: nginx
     state: reloaded
   when: not ansible_check_mode
-EOF
 ```
 
 `site.yml`
 
-```bash
-cat > site.yml <<'EOF'
+```yaml
 - name: 웹 서버 구성
   hosts: web
   become: true
@@ -142,7 +133,6 @@ cat > site.yml <<'EOF'
         - name: 본문 비교
           ansible.builtin.assert:
             that: page.content | trim == (inventory_hostname ~ ' ' ~ web_message)
-EOF
 ```
 
 ## 검증

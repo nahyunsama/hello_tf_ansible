@@ -2,7 +2,7 @@
 
 **목표** — `lab-web01`이 공개키로 부팅되고 호스트에서 SSH로 접속되는 상태까지 만든다. 웹 서버 구성은 A02부터 맡는다. 이 폴더에 `lab/`을 만들고 아래 파일을 직접 작성한다. 이 작업 폴더와 state는 A06까지 보관한다.
 
-[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. 파일명 아래의 코드 전문을 편집기에 붙여 넣고 저장한다. Bash 블록은 터미널에서 실행한다.
 
 ```bash
 mkdir -p "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/00_Terraform/05_Libvirt_VM/lab" &&
@@ -13,8 +13,9 @@ cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/00_Terraform/05_Libv
 
 `versions.tf`에 아래 연결 정보를 작성한다. 이 과정은 [dmacvicar/libvirt 0.9.9](https://github.com/dmacvicar/terraform-provider-libvirt/releases/tag/v0.9.9)의 스키마를 기준으로 한다. 0.8의 `disk {}`, `network_interface {}` 예제는 문법이 다르다.
 
-```bash
-cat > versions.tf <<'EOF'
+`versions.tf`
+
+```hcl
 terraform {
   required_providers {
     libvirt = {
@@ -27,7 +28,6 @@ terraform {
 provider "libvirt" {
   uri = "qemu:///system"
 }
-EOF
 ```
 
 `terraform init`을 실행한다. 아래 각 단계에서 `terraform fmt`와 `terraform validate`로 속성 이름을 확인한다. 막히면 `terraform providers schema -json | less`로 실제 설치한 스키마를 조회한다.
@@ -47,13 +47,13 @@ EOF
 
 `user-data.yaml.tftpl`에는 다음 형태로 기본 사용자 `ubuntu`의 키를 넣는다. `#cloud-config`는 첫 줄에 유지한다.
 
-```bash
-cat > user-data.yaml.tftpl <<'EOF'
+`user-data.yaml.tftpl`
+
+```yaml
 #cloud-config
 ssh_pwauth: false
 ssh_authorized_keys:
   - ${public_key}
-EOF
 ```
 
 `templatefile("${path.module}/user-data.yaml.tftpl", { public_key = trimspace(file(pathexpand("~/.ssh/iac_lab.pub"))) })`로 템플릿을 읽는다. 개인키와 비밀번호는 넣지 않는다. 첫 부팅이 끝난 디스크에서는 user-data만 바꿔도 초기화 작업이 다시 실행되지 않을 수 있다.
@@ -72,8 +72,7 @@ EOF
 
 `storage.tf`
 
-```bash
-cat > storage.tf <<'EOF'
+```hcl
 resource "libvirt_volume" "base" {
   name   = "lab-web01-base.qcow2"
   pool   = "default"
@@ -91,13 +90,11 @@ resource "libvirt_volume" "root" {
     format = { type = "qcow2" }
   }
 }
-EOF
 ```
 
 `cloudinit.tf`
 
-```bash
-cat > cloudinit.tf <<'EOF'
+```hcl
 resource "libvirt_cloudinit_disk" "seed" {
   name = "lab-web01-seed.iso"
   meta_data = yamlencode({
@@ -114,13 +111,11 @@ resource "libvirt_volume" "seed" {
   pool   = "default"
   create = { content = { url = libvirt_cloudinit_disk.seed.path } }
 }
-EOF
 ```
 
 `main.tf`
 
-```bash
-cat > main.tf <<'EOF'
+```hcl
 resource "libvirt_domain" "web" {
   name        = "lab-web01"
   type        = "kvm"
@@ -152,15 +147,12 @@ resource "libvirt_domain" "web" {
     }]
   }
 }
-EOF
 ```
 
 `outputs.tf`
 
-```bash
-cat > outputs.tf <<'EOF'
+```hcl
 output "vm_name" { value = libvirt_domain.web.name }
-EOF
 ```
 
 ## 4. 적용과 인수 확인

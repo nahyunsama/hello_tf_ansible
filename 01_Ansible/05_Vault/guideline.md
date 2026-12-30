@@ -2,7 +2,7 @@
 
 **목표** — 파일에 저장된 값과 실행 중 출력되는 값을 각각 보호한다. [A01의 작업 폴더](../01_Inventory_and_SSH/guideline.md)에서 별도 플레이북으로 연습한다. 회사 비밀값과 실제 SSH 키는 사용하지 않는다.
 
-[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. 파일명 아래의 코드 전문을 편집기에 붙여 넣고 저장한다. Bash 블록은 터미널에서 실행한다.
 
 ```bash
 cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/01_Ansible/01_Inventory_and_SSH/lab"
@@ -23,8 +23,7 @@ ansible-vault create vars/practice.yml
 
 `vault-check.yml`
 
-```bash
-cat > vault-check.yml <<'EOF'
+```yaml
 - name: 암호화된 연습용 값 검증
   hosts: localhost
   connection: local
@@ -38,7 +37,6 @@ cat > vault-check.yml <<'EOF'
           - practice_token is defined
           - practice_token | length >= 8
       no_log: true
-EOF
 ```
 
 1. `hosts: localhost`, `connection: local`, `gather_facts: false`를 사용한다. `vars_files`에 `vars/practice.yml`을 추가한다.

@@ -25,7 +25,6 @@ aws_web01 ansible_host=192.0.2.10 ansible_user=ubuntu
 
 ```bash
 read -rp 'T06 사설 IPv4 > ' AWS_IP
-printf '[web]\naws_web01 ansible_host=%s ansible_user=ubuntu\n' "${AWS_IP:?주소 확인}" > inventory-aws.ini
 cat inventory-aws.ini
 ssh "ubuntu@$AWS_IP" 'cloud-init status --wait && hostname && sudo -n true'
 ansible-inventory -i inventory-aws.ini --graph

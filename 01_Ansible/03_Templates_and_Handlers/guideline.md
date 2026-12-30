@@ -2,7 +2,7 @@
 
 **목표** — 페이지 문구는 즉시 반영하고 Nginx 설정이 달라졌을 때만 설정을 다시 읽게 한다. [A01의 작업 폴더](../01_Inventory_and_SSH/guideline.md)에서 A02의 `site.yml`을 확장한다.
 
-[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. 파일명 아래의 코드 전문을 편집기에 붙여 넣고 저장한다. Bash 블록은 터미널에서 실행한다.
 
 ```bash
 cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/01_Ansible/01_Inventory_and_SSH/lab"
@@ -34,36 +34,34 @@ echo "$VM_IP"
 ```bash
 ansible -i inventory.ini web01 -b -m ansible.builtin.command -a 'grep conf.d /etc/nginx/nginx.conf'
 mkdir -p templates group_vars
-cat > templates/lab.conf.j2 <<'EOF'
+```
+
+`templates/lab.conf.j2`
+
+```jinja2
 add_header X-Lab-Environment "{{ web_environment }}" always;
-EOF
 ```
 
 ### 전체 예제
 
 `group_vars/web.yml`
 
-```bash
-cat > group_vars/web.yml <<'EOF'
+```yaml
 web_message: ready
 web_environment: local
-EOF
 ```
 
 `templates/index.html.j2`
 
-```bash
-cat > templates/index.html.j2 <<'EOF'
+```jinja2
 {{ inventory_hostname }} {{ web_message }}
-EOF
 ```
 
 위의 헤더 한 줄은 `templates/lab.conf.j2`에 저장한다. A02의 플레이북은 아래 내용으로 교체한다.
 
 `site.yml`
 
-```bash
-cat > site.yml <<'EOF'
+```yaml
 - name: 웹 서버 구성
   hosts: web
   become: true
@@ -120,7 +118,6 @@ cat > site.yml <<'EOF'
         - name: 본문 비교
           ansible.builtin.assert:
             that: page.content | trim == (inventory_hostname ~ ' ' ~ web_message)
-EOF
 ```
 
 ## 3. 예상과 실제 비교하기

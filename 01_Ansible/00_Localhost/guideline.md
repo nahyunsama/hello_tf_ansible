@@ -2,7 +2,7 @@
 
 **목표** — 같은 선언을 반복해도 원하는 상태가 이미 맞으면 변경이 일어나지 않는 성질을 관찰한다. 이 세션에서만 Fedora 자체를 대상으로 하며, 관리자 권한 없이 전용 폴더 안의 파일 하나만 만진다.
 
-[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. 파일명 아래의 코드 전문을 편집기에 붙여 넣고 저장한다. Bash 블록은 터미널에서 실행한다.
 
 ```bash
 mkdir -p "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/01_Ansible/00_Localhost/lab" &&
@@ -21,8 +21,9 @@ ansible-doc ansible.builtin.copy
 
 `pong`을 확인한 뒤 `hello.yml`을 직접 작성한다. 한 번의 실행에서 특정 호스트에 적용할 일들을 묶은 단위를 play라고 하며, 각 작업은 task라고 한다.
 
-```bash
-cat > hello.yml <<'EOF'
+`hello.yml`
+
+```yaml
 ---
 - name: 로컬 파일 관리
   hosts: localhost
@@ -34,7 +35,6 @@ cat > hello.yml <<'EOF'
         dest: "{{ playbook_dir }}/hello.txt"
         content: "hello, Ansible\n"
         mode: "0644"
-EOF
 ```
 
 1. `ansible-playbook -i 'localhost,' hello.yml --syntax-check`로 YAML과 플레이북 구조를 검사한다.
@@ -57,8 +57,15 @@ ansible-playbook -i 'localhost,' hello.yml
 
 첫 두 번의 실행이 끝난 후 `lab/`에서 다음을 실행한다. 차이에는 수동으로 적은 줄이 삭제되고 인사말이 복원되는 과정이 보인다.
 
+편집기에서 다음 내용으로 저장한다.
+
+`hello.txt`
+
+```text
+manual edit
+```
+
 ```bash
-printf 'manual edit\n' > hello.txt
 ansible-playbook -i 'localhost,' hello.yml --diff
 cat hello.txt
 ansible-playbook -i 'localhost,' hello.yml
@@ -68,8 +75,7 @@ ansible-playbook -i 'localhost,' hello.yml
 
 `cleanup.yml`
 
-```bash
-cat > cleanup.yml <<'EOF'
+```yaml
 - name: 실습 파일 정리
   hosts: localhost
   connection: local
@@ -79,7 +85,6 @@ cat > cleanup.yml <<'EOF'
       ansible.builtin.file:
         path: "{{ playbook_dir }}/hello.txt"
         state: absent
-EOF
 ```
 
 `ansible-playbook -i 'localhost,' cleanup.yml`을 두 번 실행한다. 두 번째에는 파일이 이미 없으므로 `changed=0`이다.

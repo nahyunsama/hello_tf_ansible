@@ -48,13 +48,18 @@ before2=$(virsh -c qemu:///system domuuid mv-web02)
 
 2~4번 실행 예시다. 각 계획에서 삭제 범위를 확인한다.
 
+편집기에서 web02 행만 주석 처리한다. 선택한 lb01 설정은 유지한다.
+
 ```bash
-sed -i '/web02 *=/s/^/#/' locals.tf
 terraform plan
 terraform apply
 ansible-playbook site.yml --limit loadbalancer
 sample_multivm_responses | sort | uniq -c
-sed -i '/web02 *=/s/^ *# *//' locals.tf
+```
+
+편집기에서 web02 행만 복원한다. 선택한 lb01 설정은 유지한다.
+
+```bash
 terraform fmt
 terraform plan
 terraform apply

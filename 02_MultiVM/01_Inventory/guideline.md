@@ -2,7 +2,7 @@
 
 **목표** — `terraform apply`가 끝나면 VM의 DHCP 주소를 담은 `inventory.ini`가 생성되게 한다. 작업 위치는 [M00](../00_Terraform/guideline.md)의 `02_MultiVM/lab/`이다.
 
-[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. `cat >`는 같은 이름의 파일을 교체한다. 수정본은 먼저 백업하고 EOF 줄까지 복사한다.
+[공통 준비](../../guideline.md) · 새 Bash에서는 저장소 루트에서 `export ROOT="$PWD"`를 먼저 실행한다. 아래 경로로 이동한 뒤 진행한다. 파일명 아래의 코드 전문을 편집기에 붙여 넣고 저장한다. Bash 블록은 터미널에서 실행한다.
 
 ```bash
 cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/02_MultiVM/00_Terraform/lab"
@@ -12,14 +12,14 @@ cd "${ROOT:?저장소 루트에서 export ROOT=$PWD 실행}/02_MultiVM/00_Terraf
 
 새 파일 `addresses.tf`에 [libvirt 0.9.9 주소 데이터 소스](https://github.com/dmacvicar/terraform-provider-libvirt/blob/v0.9.9/docs/data-sources/domain_interface_addresses.md)를 추가한다. 아래는 주소를 읽는 부분이다. 아래 2절의 예제를 사용하면 주소 계산과 출력은 `inventory.tf`에 함께 정의된다. 같은 이름의 블록을 두 번 선언하지 않는다.
 
-```bash
-cat > addresses.tf <<'EOF'
+`addresses.tf`
+
+```hcl
 data "libvirt_domain_interface_addresses" "node" {
   for_each = libvirt_domain.node
   domain   = each.value.id
   source   = "lease"
 }
-EOF
 ```
 
 1. `terraform plan` 후 `terraform console`에서 `data.libvirt_domain_interface_addresses.node["web01"].interfaces`를 살핀다. 값이 아직 미정이면 데이터 소스 추가만 먼저 적용한 후 다시 조회한다.
@@ -56,8 +56,9 @@ ansible_ssh_private_key_file=~/.ssh/iac_lab
 
 M00의 versions.tf 전체를 교체한다.
 
-```bash
-cat > versions.tf <<'EOF'
+`versions.tf`
+
+```hcl
 terraform {
   required_providers {
     libvirt = { source = "dmacvicar/libvirt", version = "0.9.9" }
@@ -67,14 +68,15 @@ terraform {
 provider "libvirt" {
   uri = "qemu:///system"
 }
-EOF
+```
+
+```bash
 terraform init
 ```
 
 `inventory.tf`
 
-```bash
-cat > inventory.tf <<'EOF'
+```hcl
 locals {
   ips = {
     for key, node in data.libvirt_domain_interface_addresses.node :
@@ -98,13 +100,11 @@ resource "local_file" "inventory" {
     }
   }
 }
-EOF
 ```
 
 `inventory.ini.tftpl`
 
-```bash
-cat > inventory.ini.tftpl <<'EOF'
+```ini
 [web]
 %{ for key, node in nodes ~}
 %{ if node.role == "web" ~}
@@ -126,7 +126,6 @@ web01
 [all:vars]
 ansible_user=ubuntu
 ansible_ssh_private_key_file=~/.ssh/iac_lab
-EOF
 ```
 
 추가 대상이 인벤토리 파일 하나인지 확인하고 적용한다.
@@ -144,12 +143,12 @@ virsh -c qemu:///system net-dhcp-leases default
 
 `terraform plan`에서 VM 교체가 없는지 검토하고 적용한다. `ansible.cfg`에 다음을 작성한다. 이후 `-i` 생략 시 이 파일을 사용한다.
 
-```bash
-cat > ansible.cfg <<'EOF'
+`ansible.cfg`
+
+```ini
 [defaults]
 inventory = ./inventory.ini
 forks = 2
-EOF
 ```
 
 ```bash
