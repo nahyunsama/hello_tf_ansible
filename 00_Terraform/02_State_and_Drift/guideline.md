@@ -99,8 +99,8 @@ test ! -e notice.txt && echo '삭제 확인'
 
 ## 완료 기준 및 정리
 
-- [ ] `.terraform.lock.hcl`에 기록된 공급자 버전과 `terraform.tfstate`가 추적하는 객체의 차이를 설명했다.
-- [ ] `terraform destroy` 후 `notice.txt`가 사라지고 직접 작성한 코드가 남았는지 확인했다.
+- [x] `.terraform.lock.hcl`에 기록된 공급자 버전과 `terraform.tfstate`가 추적하는 객체의 차이를 설명했다.
+- [x] `terraform destroy` 후 `notice.txt`가 사라지고 직접 작성한 코드가 남았는지 확인했다.
 
 state를 직접 편집하거나 Git에 올리지 않는다. [Terraform state의 목적](https://developer.hashicorp.com/terraform/language/state/purpose)을 읽고 객체의 실제 식별자가 왜 필요한지 생각해 본다.
 
