@@ -140,9 +140,9 @@ terraform destroy
 
 ## 완료 기준
 
-- [ ] 이름을 바꾼 계획에서 `web01`은 그대로이고 `web02` 삭제와 `web03` 추가가 보인다.
-- [ ] 메모리만 바꾼 계획에서는 기존 키가 유지된다. 키와 단순 입력값의 차이를 설명할 수 있다.
-- [ ] `terraform destroy`로 모의 리소스를 정리했다. 실제 VM 실습은 `web01` 한 대로 진행한다.
+- [x] 이름을 바꾼 계획에서 `web01`은 그대로이고 `web02` 삭제와 `web03` 추가가 보인다.
+- [x] 메모리만 바꾼 계획에서는 기존 키가 유지된다. 키와 단순 입력값의 차이를 설명할 수 있다.
+- [x] `terraform destroy`로 모의 리소스를 정리했다. 실제 VM 실습은 `web01` 한 대로 진행한다.
 
 참고 자료는 [모듈 호출](https://developer.hashicorp.com/terraform/language/modules/syntax)과 [for_each](https://developer.hashicorp.com/terraform/language/meta-arguments/for_each)다.
 
